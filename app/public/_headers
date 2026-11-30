@@ -8,6 +8,14 @@
   Cache-Control: no-cache
 /theme.js
   Cache-Control: no-cache
+# Stable (non-hashed) lazy chunks must revalidate after every deploy.
+# Without the detach, /assets/* would pin an old builder for a year.
+/assets/pdf-builder.js
+  ! Cache-Control
+  Cache-Control: no-cache
+/assets/pdfmake.js
+  ! Cache-Control
+  Cache-Control: no-cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /*

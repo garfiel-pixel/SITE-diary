@@ -16,6 +16,8 @@
 > 7. This plan is a scope boundary. Anything not listed here goes to `docs/BACKLOG.md`, not into the build.
 
 > **Review status (2026-11-23):** read [`docs/SCALABILITY_REVIEW.md`](./SCALABILITY_REVIEW.md) **before** implementing this file. It records eight blockers (R2 presigning, server PDF, auth scope, tenancy, the site/date unique key, server-side validation, report timezone, backups) and points to the corrected DDL in [`docs/backend/schema-v2.sql`](./backend/schema-v2.sql). Where this plan and the review disagree, the review wins until the client decides otherwise.
+>
+> **Revision status (2026-11-30):** [`docs/ARCHITECTURE_PLAN.md`](./ARCHITECTURE_PLAN.md) resolves the login question below in favour of a server-verified **manager access code** (passkeys after first login), names the current platform primitives, and corrects the P1 estimate. Its dependency graph is [`docs/architecture-map.html`](./architecture-map.html). Read it alongside §5 and §12 of this file; it does not relax any of the eight review blockers.
 
 ---
 
@@ -194,10 +196,11 @@ The same resolver is used by the sync push, report list, report detail, PDF, CSV
 | Option | How it works | Pros | Cons |
 |---|---|---|---|
 | **A. App-native email + password** | Worker stores PBKDF2 hash; sets an HttpOnly session cookie | One login for everyone; no external identity provider; works on any phone | We own password reset, lockout, MFA; security burden |
+| **A2. Manager access code** (added 2026-11-30) | Admin issues a single-use, expiring code; Worker verifies its hash and sets the same session cookie | Matches the client’s “punch in a code” request; no password support burden | Code delivery and re-issue are manual; weaker than a passkey, so add passkeys after the first login |
 | **B. Cloudflare Access SSO** | Cloudflare Zero Trust in front of `/admin/*` and `/api/*`; Worker validates `Cf-Access-Jwt-Assertion` | Google/Microsoft SSO, MFA, no password storage, strong audit | Requires a Zero Trust setup and company identity provider; field phones may find SSO friction |
 | **C. Hybrid (recommended)** | Field workers use app login; PM/executives use SSO when available | Best fit: simple for the field, strong for the office | Two flows to test |
 
-**Recommendation:** ship **A** in Phase 1 because it works for every user and every device, then add **B** for `executive`/`admin` in Phase 5 behind `AUTH_MODE=hybrid`. If the client already uses Google Workspace or Microsoft 365, move B earlier.
+**Recommendation (revised 2026-11-30):** ship **A2** (manager access code) for managers and supervisors in Phase 1, add **passkeys** in P1.1, and add **B** for `executive`/`admin` in Phase 5 behind `AUTH_MODE=hybrid`. If the client already uses Google Workspace or Microsoft 365, move B earlier. Keep **A** only as a fallback for users who cannot use a code or a passkey; see [`docs/ARCHITECTURE_PLAN.md`](./ARCHITECTURE_PLAN.md) §4.
 
 ### 5.2 Password login (Option A)
 

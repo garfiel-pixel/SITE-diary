@@ -17,6 +17,7 @@ import { useUndo } from "./components/undo";
 import { Icon, ALL_ICONS } from "./icons";
 import { useRoute, replaceReport } from "./lib/route";
 import { fmtFull } from "./lib/format";
+import { flushNow } from "./lib/autosave";
 
 /* ---- logo img: supplied JPG, unmodified, from /public (preloaded) ---- */
 const logoUrl = "/brand/logo.jpg";
@@ -47,6 +48,7 @@ void (async () => {
 
 /* ---- service worker (prod only): prompt the user, never auto-reload ------- */
 let showUpdateRequested: (() => void) | null = null;
+let applyUpdateRequested: (() => void) | null = null;
 
 function useServiceWorker() {
   useEffect(() => {
@@ -55,12 +57,62 @@ function useServiceWorker() {
     void import("workbox-window").then(({ Workbox }) => {
       const w = new Workbox("/sw.js");
       const waiting = () => showUpdateRequested?.();
+      // Only reload when the user asked to apply the update.
+      const controlling = () => location.reload();
       w.addEventListener("waiting", waiting);
-      void w.register();
-      cleanup = () => w.removeEventListener("waiting", waiting);
+      w.addEventListener("controlling", controlling);
+      applyUpdateRequested = () => void w.messageSkipWaiting();
+
+      // Check for a fresh build on every boot and when the tab is reopened.
+      // Browsers otherwise throttle update checks for up to 24 hours, leaving
+      // a page paired with old chunks (the “Failed to fetch … module” case).
+      let lastCheck = 0;
+      const checkUpdate = () => {
+        if (!navigator.onLine || document.visibilityState !== "visible") return;
+        if (Date.now() - lastCheck < 15 * 60_000) return;
+        lastCheck = Date.now();
+        void w.update();
+      };
+      void w
+        .register()
+        .then(checkUpdate)
+        .catch(() => {
+          /* offline boot: the current cache still serves the app */
+        });
+      document.addEventListener("visibilitychange", checkUpdate);
+
+      cleanup = () => {
+        w.removeEventListener("waiting", waiting);
+        w.removeEventListener("controlling", controlling);
+        document.removeEventListener("visibilitychange", checkUpdate);
+        applyUpdateRequested = null;
+      };
     });
     return () => cleanup?.();
   }, []);
+}
+
+/* ---- connection banner: offline notice + one-tap reload on reconnect ------- */
+function useConnectionPrompt() {
+  const [online, setOnline] = useState(navigator.onLine);
+  const [reconnected, setReconnected] = useState(false);
+  useEffect(() => {
+    const goOnline = () => {
+      setOnline(true);
+      setReconnected(true);
+    };
+    const goOffline = () => {
+      setOnline(false);
+      setReconnected(false);
+    };
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+  return { online, reconnected, dismiss: () => setReconnected(false) };
 }
 
 export function AppRoot() {
@@ -100,6 +152,7 @@ function MainShell({
   const mainRef = useRef<HTMLElement | null>(null);
   const route = useRoute();
   const undo = useUndo();
+  const connection = useConnectionPrompt();
 
   /* Publish the live header height so the sticky summary strip can sit
      directly beneath it (safe areas and logo size included). */
@@ -268,6 +321,68 @@ function MainShell({
             }}
           >
             Later
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-testid="apply-update"
+            style={{ color: "var(--on-accent)", background: "var(--accent)", borderColor: "transparent" }}
+            onClick={() => {
+              setUpdateMsg(false);
+              clearUpdate();
+              void flushNow().finally(() => {
+                if (applyUpdateRequested) applyUpdateRequested();
+                else location.reload();
+              });
+            }}
+          >
+            Reload
+          </button>
+        </div>
+      )}
+
+      {!connection.online && (
+        <div
+          data-testid="offline-banner"
+          role="status"
+          className="px-3 py-2 flex items-center gap-3"
+          style={{ background: "var(--band)", color: "var(--on-band)", borderTop: "1px solid #3a3a3a" }}
+        >
+          <Icon name="warning" size={20} />
+          <span className="text-sm flex-1 font-semibold">
+            Offline — your report still saves on this phone
+          </span>
+        </div>
+      )}
+
+      {connection.online && connection.reconnected && (
+        <div
+          data-testid="reconnect-banner"
+          role="status"
+          className="px-3 py-2 flex items-center gap-3"
+          style={{ background: "var(--band)", color: "var(--on-band)", borderTop: "1px solid #3a3a3a" }}
+        >
+          <Icon name="cloudUploading" size={20} />
+          <span className="text-sm flex-1 font-semibold">
+            Back online — reload if a PDF download failed
+          </span>
+          <button
+            type="button"
+            className="chip"
+            data-testid="reconnect-dismiss"
+            style={{ color: "var(--on-band)", borderColor: "#4a4a4a", background: "transparent" }}
+            onClick={connection.dismiss}
+          >
+            Later
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-testid="reconnect-reload"
+            style={{ color: "var(--on-accent)", background: "var(--accent)", borderColor: "transparent" }}
+            onClick={() => void flushNow().finally(() => location.reload())}
+          >
+            Reload
           </button>
         </div>
       )}

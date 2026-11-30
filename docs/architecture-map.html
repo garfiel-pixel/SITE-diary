@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pave-Con Site Diary — Architecture &amp; Dependency Map</title>
+<style>
+  :root{
+    --bg:#0d0d0d; --panel:#161616; --panel2:#1d1d1d; --ink:#f3f3ee;
+    --muted:#a8a8a0; --rule:#333; --accent:#FCE501; --accent-ink:#0b0b0b;
+    --red:#ff6b6b; --amber:#ffbf5e; --green:#7bd88f; --blue:#6ea8fe;
+    --purple:#c792ea; --orange:#ff9f6e; --teal:#5ee0d6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  a{color:var(--accent)}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em}
+  .wrap{max-width:1500px;margin:0 auto;padding:0 20px 80px}
+  header.top{
+    background:var(--band,#0b0b0b); border-bottom:1px solid var(--rule);
+    padding:26px 20px 22px; margin-bottom:22px;
+  }
+  header.top .inner{max-width:1460px;margin:0 auto}
+  .eyebrow{color:var(--accent);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+  h1{font-size:clamp(24px,3.4vw,40px);line-height:1.1;margin:8px 0 6px}
+  .lead{color:var(--muted);max-width:900px;margin:0}
+  .meta{color:var(--muted);font-size:13px;margin-top:12px}
+  .pill{display:inline-block;border:1px solid var(--rule);border-radius:999px;padding:2px 10px;margin:2px 4px 0 0;font-size:12px;color:var(--muted)}
+  .pill.warn{color:var(--amber);border-color:#5a4520}
+  .pill.ok{color:var(--green);border-color:#28553a}
+  .pill.bad{color:var(--red);border-color:#5a2a2a}
+
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+  .toc a{background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:7px 13px;text-decoration:none;color:var(--ink);font-size:13px}
+  .toc a:hover{border-color:var(--accent)}
+
+  h2{font-size:22px;margin:38px 0 6px;scroll-margin-top:20px}
+  h3{font-size:16px;margin:24px 0 8px}
+  p.note{color:var(--muted);margin:0 0 14px;max-width:980px}
+
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 12px}
+  .tab{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--rule);
+    border-radius:999px;padding:9px 16px;font:inherit;font-size:14px;cursor:pointer;
+  }
+  .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:800}
+  .tab:hover{border-color:var(--accent)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .toolbar .left,.toolbar .right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input[type="search"],select{
+    background:var(--panel);border:1px solid var(--rule);border-radius:10px;color:var(--ink);
+    padding:9px 12px;font:inherit;font-size:14px;min-width:220px;
+  }
+  input[type="search"]:focus,select:focus,.tab:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  label.check{display:inline-flex;gap:7px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer;user-select:none}
+  label.check input{accent-color:var(--accent);width:16px;height:16px}
+
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+  @media (max-width:1100px){.stage{grid-template-columns:1fr}}
+  .canvas{
+    background:var(--panel);border:1px solid var(--rule);border-radius:var(--radius);
+    padding:8px;overflow:auto;min-height:380px;
+  }
+  .canvas svg{display:block;width:100%;height:auto;min-width:820px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);padding:6px 4px 0}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .side{
+    background:var(--panel);border:1px solid var(--rule);border-radius:var(--radius);
+    padding:16px;position:sticky;top:16px;min-height:240px;
+  }
+  .side .kicker{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800}
+  .side h3{margin:6px 0 2px;font-size:19px}
+  .side .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .side .row{display:flex;gap:8px;align-items:baseline;margin:10px 0;padding-top:10px;border-top:1px solid var(--rule)}
+  .side .row b{font-size:12px;color:var(--muted);font-weight:700;min-width:82px;text-transform:uppercase;letter-spacing:.05em}
+  .side .row div{font-size:13.5px;flex:1}
+  .chip{display:inline-block;background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:2px 7px;margin:2px 3px 2px 0;font-size:11.5px;font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+  .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;letter-spacing:.03em}
+  .badge.r3{background:#3a1616;color:#ffb3b3;border:1px solid #6a2a2a}
+  .badge.r2{background:#3a2a12;color:#ffd18a;border:1px solid #6a4a1e}
+  .badge.r1{background:#1c2c3c;color:#a9cdff;border:1px solid #2f4a66}
+  .badge.r0{background:#183222;color:#a8e7b9;border:1px solid #2d563c}
+  .empty{color:var(--muted);font-size:14px}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:10px}
+
+  /* SVG */
+  .colhead{fill:var(--muted);font-size:11px;font-weight:800;letter-spacing:.11em;text-transform:uppercase}
+  .node rect.box{fill:rgba(255,255,255,.035);stroke:rgba(255,255,255,.22);stroke-width:1.2;transition:opacity .15s,filter .15s}
+  .node.risk2 rect.box{stroke:rgba(255,191,94,.75)}
+  .node.risk3 rect.box{stroke:rgba(255,107,107,.9);stroke-width:1.6}
+  .node .t1{fill:var(--ink);font-size:12.5px;font-weight:700}
+  .node .t2{fill:var(--muted);font-size:10.5px}
+  .node .rdot{fill:var(--red)}
+  .node{cursor:pointer}
+  .node:hover rect.box{filter:brightness(1.35)}
+  .node.sel rect.box{stroke:var(--accent);stroke-width:2.4;fill:rgba(252,229,1,.10)}
+  .node.dim{opacity:.18}
+  .edge{fill:none;stroke:rgba(255,255,255,.24);stroke-width:1.25;marker-end:url(#arrow);transition:opacity .15s}
+  .edge.hot{stroke:var(--accent);stroke-width:2;marker-end:url(#arrowHot)}
+  .edge.dim{opacity:.08}
+  .edge.riskline{stroke:rgba(255,107,107,.45);stroke-dasharray:5 4}
+  .edge.riskline.hot{stroke:var(--red)}
+  .plan{stroke-dasharray:6 4}
+  .stagenote{color:var(--muted);font-size:13px;margin:8px 2px 0}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 18px}
+  .card h3{margin-top:0}
+  .card ul{margin:8px 0 0;padding-left:20px}
+  .card li{margin:5px 0;color:#d6d6cf}
+
+  .tablewrap{overflow:auto;border:1px solid var(--rule);border-radius:var(--radius);background:var(--panel)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;position:sticky;top:0}
+  tr:last-child td{border-bottom:0}
+  td code{color:#e9e9df}
+  .sev{font-weight:800;white-space:nowrap}
+  .sev.c{color:var(--red)} .sev.h{color:var(--amber)} .sev.m{color:var(--blue)} .sev.l{color:var(--green)}
+
+  .callout{border-left:4px solid var(--accent);background:var(--panel);border-radius:0 var(--radius) var(--radius) 0;padding:14px 16px;margin:16px 0}
+  .callout.danger{border-left-color:var(--red)}
+  .callout p{margin:6px 0;color:#d9d9d1}
+  .chain{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--muted);line-height:1.9}
+  .chain b{color:var(--ink)}
+  footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--rule);color:var(--muted);font-size:12.5px}
+  @media print{
+    body{background:#fff;color:#111}
+    header.top,.card,.canvas,.side,.tablewrap{background:#fff;color:#111}
+    .tabs,.toolbar,.side{display:none}
+    a{color:#111}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <div class="eyebrow">Pave-Con Ltd · Masterbuilders Site Diary</div>
+    <h1>Architecture &amp; dependency map</h1>
+    <p class="lead">
+      What the app is made of today, what the paid multi-user build adds, and every place a change
+      (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
+    </p>
+    <div class="meta">
+      Generated 30 November 2026 · static, self-contained file (no network, no CDN) ·
+      code baseline <code>ae8acf6</code>
+    </div>
+    <div>
+      <span class="pill ok">As-built graph verified against app/src</span>
+      <span class="pill warn">Cloud layers are planned, not deployed</span>
+      <span class="pill">Manager login = new subsystem</span>
+    </div>
+    <nav class="toc" aria-label="On this page">
+      <a href="#map">Dependency map</a>
+      <a href="#contracts">Shared contracts</a>
+      <a href="#risk">Bug-risk register</a>
+      <a href="#pdf">Why the PDF failed</a>
+      <a href="#login">Manager login</a>
+      <a href="#order">Build order</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="note">
+    Read the graph left to right: an arrow means <b>“depends on / calls”</b>. Red outlines are the
+    places where a single failure stops the user. Dashed boxes in the cloud views are not built yet.
+    The reviewed plan is <a href="./SCALABILITY_PLAN.md">SCALABILITY_PLAN.md</a>, its corrections are
+    <a href="./SCALABILITY_REVIEW.md">SCALABILITY_REVIEW.md</a>, and the revised implementation plan is
+    <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>.
+  </p>
+
+  <h2 id="map">Dependency map</h2>
+  <p class="note">Three views: what ships now, the target with cloud sync and manager access, and the manager sign-in path step by step.</p>
+
+  <div class="tabs" role="tablist" aria-label="Architecture views">
+    <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="stage" data-graph="current">As built (today)</button>
+    <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="stage" data-graph="target">Cloud target (planned)</button>
+    <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="stage" data-graph="login">Manager login flow</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="left">
+      <input id="search" type="search" placeholder="Filter nodes, files, modules…" aria-label="Filter the graph" />
+      <label class="check"><input id="riskOnly" type="checkbox" /> Risk nodes only</label>
+    </div>
+    <div class="right">
+      <span class="empty" id="graphMeta"></span>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div>
+      <div class="canvas" id="canvas" role="img" aria-label="Architecture dependency graph"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="side" id="side" aria-live="polite">
+      <div class="kicker">Inspector</div>
+      <h3>Pick a node</h3>
+      <p class="sub">Click a box in the graph to see what it owns, what it needs, what needs it, and what breaks if it fails.</p>
+      <p class="hint">Arrow = depends on. Red outline = high failure impact. Dashed = planned.</p>
+    </aside>
+  </div>
+  <p class="stagenote" id="stageNote"></p>
+
+  <h2 id="contracts">Shared contracts (the real coupling)</h2>
+  <p class="note">
+    These are the seams where the field app, the PDF, the cloud API and the manager dashboard must agree.
+    Change one without the other and the bug appears far from the edit.
+  </p>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>Contract</th><th>Defined in</th><th>Consumed by</th><th>If it changes without the other side</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Report shape</b> (weather, time lost, equipment, materials, workforce, toolbox, photos)</td>
+          <td><code>app/src/db.ts</code></td>
+          <td>Diary form, PDF builder, Dexie, future sync payload, dashboard detail</td>
+          <td>PDF sections blank; sync rejected; dashboard shows wrong totals. Add a version field before cloud sync.</td>
+        </tr>
+        <tr>
+          <td><b>Report status</b> <code>draft → saved → uploading → uploaded</code></td>
+          <td><code>app/src/db.ts</code>, <code>app/src/sync.ts</code></td>
+          <td>Home list labels, boot recovery, retry loop</td>
+          <td>Report stuck “Uploading” forever; duplicate upload attempts.</td>
+        </tr>
+        <tr>
+          <td><b>Route</b> <code>#/</code> and <code>#/report/YYYY-MM-DD</code></td>
+          <td><code>app/src/lib/route.ts</code></td>
+          <td>App shell, Home, DiaryScreen, deep links, PWA start</td>
+          <td>Refresh lands on Home; manager dashboard routes must be added here, not in a second router.</td>
+        </tr>
+        <tr>
+          <td><b>One report per day</b> (<code>reportForDate</code> returns first row)</td>
+          <td><code>app/src/db.ts</code></td>
+          <td>Diary load, autosave, Home</td>
+          <td>Two sites on one day silently overwrite/ignore each other. Cloud key must be <code>(siteId, date)</code>.</td>
+        </tr>
+        <tr>
+          <td><b>Site identity</b> (free-text <code>project</code> + <code>site</code>)</td>
+          <td><code>app/src/db.ts</code>, <code>app/src/diary/SmartSiteInput.tsx</code></td>
+          <td>PDF header, memo suggestions, planned scope filtering</td>
+          <td>Manager scope cannot be enforced; a typo creates a “new site” and hides reports.</td>
+        </tr>
+        <tr>
+          <td><b>PDF layout</b> (header, sections, photo grid, footer)</td>
+          <td><code>app/src/pdf/build.ts</code>, <code>app/src/pdf/pdfFonts.ts</code></td>
+          <td>Create PDF, Share/Save, planned archived PDF</td>
+          <td>Cloud copy and field copy differ; dispute evidence mismatch.</td>
+        </tr>
+        <tr>
+          <td><b>Auth identity</b> (today: one demo code; no server)</td>
+          <td><code>app/src/components/ActivationGate.tsx</code>, <code>app/src/config.ts</code></td>
+          <td>Entire app behind the gate</td>
+          <td>Manager cannot see anyone else’s reports. The demo code is not a security boundary.</td>
+        </tr>
+        <tr>
+          <td><b>HTTP API</b> (<code>/api/*</code>, cookie session, CSRF, error shape)</td>
+          <td>Planned Worker, see <code>docs/backend/schema-v2.sql</code></td>
+          <td>Sync client, manager dashboard, PDF/CSV export</td>
+          <td>Client retries create duplicates; 401/403 handling missing; no audit trail.</td>
+        </tr>
+        <tr>
+          <td><b>Service-worker cache</b> (precache manifest + stable lazy chunks)</td>
+          <td><code>app/vite.config.ts</code>, <code>app/public/_headers</code></td>
+          <td>Offline app shell, PDF builder import, update prompt</td>
+          <td>“Failed to fetch dynamically imported module”; old page paired with a removed chunk.</td>
+        </tr>
+        <tr>
+          <td><b>Device clock / report date</b> (local <code>todayISO()</code>)</td>
+          <td><code>app/src/db.ts</code>, planned org timezone</td>
+          <td>Route, report key, cloud date</td>
+          <td>A report filed after midnight lands on the wrong day; cloud rejects the date.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="risk">Bug-risk register</h2>
+  <p class="note">
+    Ranked by how likely the bug is and how much of the job it stops. “Guard” is what should exist in code or process.
+    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed in this pass; they still need CI evidence.
+  </p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Sev.</th><th>Failure</th><th>Where it starts</th><th>Symptom the user sees</th><th>Guard / fix</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="sev c">Critical</td>
+          <td>Lazy PDF chunk cannot load</td>
+          <td>Page open across a deploy, stale SW cache, offline, or a missing asset</td>
+          <td>“Failed to fetch dynamically imported module …/pdf-builder.js”; Create PDF dead until reload</td>
+          <td><b>Fixed 2026-11-30:</b> stable chunk names already existed; added cache revalidation for the two stable chunks, boot/visibility update check, one-shot recovery that flushes and reloads, and an offline/back-online banner. <span class="pill ok">verify in CI</span></td>
+        </tr>
+        <tr>
+          <td class="sev c">Critical</td>
+          <td>No server-side identity or scope</td>
+          <td><code>ActivationGate</code> is a local, hard-coded demo code</td>
+          <td>Manager cannot log in to see supervisors’ reports; “all reports” is impossible by design</td>
+          <td>New auth service + manager code/passkey login + server scope resolver. Hide-nothing client is not enough.</td>
+        </tr>
+        <tr>
+          <td class="sev c">Critical</td>
+          <td>Mock upload has no idempotency key</td>
+          <td><code>app/src/sync.ts</code> (10% random failure, no endpoint)</td>
+          <td>Retries could create duplicate reports once a real API is wired</td>
+          <td><code>client_report_id</code> unique in D1 + payload hash; reuse the existing backoff and <code>navigator.locks</code>.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>Free-text site, no canonical <code>siteId</code></td>
+          <td><code>Report.project</code> / <code>Report.site</code></td>
+          <td>A typo creates a phantom site; manager filters miss reports</td>
+          <td>Registry + Dexie v3 migration + legacy site mapping. Enforce site selection in the form before enabling sync.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>One report per date per device</td>
+          <td><code>reportForDate()</code> returns <code>all[0]</code>; route has no site</td>
+          <td>Two sites/shifts on the same day collapse into one report</td>
+          <td>Key <code>(siteId, date)</code> (or <code>slot</code>), route <code>#/report/:siteId/:date</code>, keep the old deep link as a redirect.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>Stable chunk URL cached as immutable</td>
+          <td><code>app/public/_headers</code> applied <code>/assets/*</code> for one year</td>
+          <td>After a deploy, a browser can keep an old builder indefinitely</td>
+          <td><b>Fixed 2026-11-30:</b> <code>! Cache-Control</code> + <code>no-cache</code> for <code>pdf-builder.js</code> and <code>pdfmake.js</code>. Hashed assets stay immutable.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>SPA fallback returns HTML for a missing <code>.js</code> file</td>
+          <td><code>wrangler.jsonc</code> <code>not_found_handling: single-page-application</code></td>
+          <td>Dynamic import receives HTML → module parse/fetch error, not a clear 404</td>
+          <td>Recovery path added; long-term add an explicit asset-miss check or deploy-time asset manifest test.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>Service worker update check throttled</td>
+          <td>Browser checks registration at most ~once per day</td>
+          <td>Old app keeps running after a deploy; chunk pair goes stale</td>
+          <td><b>Fixed 2026-11-30:</b> explicit <code>update()</code> on boot and on visibility while online; update banner now has a working Reload action.</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>Photos live in IndexedDB blobs</td>
+          <td><code>PhotoRow.blob</code>, <code>shrink.worker.ts</code></td>
+          <td>Large reports hit per-origin storage quota; save fails late</td>
+          <td>Cap per report, show quota errors early, move originals to R2 when cloud sync ships.</td>
+        </tr>
+        <tr>
+          <td class="sev m">Medium</td>
+          <td>PDF build on the main thread</td>
+          <td><code>pdf/build.ts</code> + 925 KB builder chunk</td>
+          <td>Multi-second freeze on a low-end phone; first export downloads ~1.7 MB</td>
+          <td>Keep lazy import; subset fonts; consider moving photo encode/PDF assembly to a worker if measured slow.</td>
+        </tr>
+        <tr>
+          <td class="sev m">Medium</td>
+          <td>Demo activation treated as security</td>
+          <td><code>CONFIG.activation.exampleCode</code> shipped in the bundle</td>
+          <td>Anyone can activate a phone; no audit, no revocation</td>
+          <td>Keep for demo only; production login must be server-verified. Label it clearly in settings.</td>
+        </tr>
+        <tr>
+          <td class="sev m">Medium</td>
+          <td>Weather call in the render path when enabled</td>
+          <td><code>api.open-meteo.com</code> runtime-cached NetworkOnly</td>
+          <td>Slow or failing suggestion on a weak site connection</td>
+          <td>Flag stays off; timeout + abort + local fallback before enabling.</td>
+        </tr>
+        <tr>
+          <td class="sev l">Low</td>
+          <td>CI did not generate photo fixtures</td>
+          <td><code>artifacts/</code> is gitignored; workflow never ran <code>make-fixtures</code></td>
+          <td>3 e2e tests fail with <code>ENOENT artifacts/fixtures</code>, so main shows red</td>
+          <td><b>Fixed 2026-11-30:</b> CI e2e job runs <code>npm run make-fixtures</code> before the gates.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="pdf">Why the PDF download failed — the exact chain</h2>
+  <div class="callout danger">
+    <p><b>Observed:</b> <code>Failed to fetch dynamically imported module: https://site-diary.garfieldprocis.workers.dev/assets/pdf-builder.js</code>, then the user reloads and it works.</p>
+    <p class="chain">
+      Create PDF tap → <b>import("../pdf/build")</b> → stable URL <b>/assets/pdf-builder.js</b> →
+      service worker / HTTP cache lookup → old page + old precache (or offline, or HTML fallback under a .js URL) →
+      import rejects → UI shows the generic error → manual reload clears the pairing → export works.
+    </p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>What was already right</h3>
+      <ul>
+        <li>The builder has a stable filename (<code>assets/pdf-builder.js</code>), so a pre-deploy page is not looking for a deleted hash.</li>
+        <li>The file is precached by the service worker and is currently served as <code>text/javascript</code>, HTTP 200.</li>
+        <li>Autosave already flushes on navigation and page hide.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What changed now</h3>
+      <ul>
+        <li><code>app/src/lib/lazy.ts</code>: detects chunk-load errors. Offline → clear “reconnect and retry” message. Online → flush, unregister SW, clear Cache Storage, reload once, then stop with a real instruction instead of looping.</li>
+        <li><code>app/src/App.tsx</code>: checks for a new service worker on boot and on tab focus; the update banner finally has a Reload button; offline/back-online banners offer a reload.</li>
+        <li><code>app/public/_headers</code>: the two stable chunks revalidate instead of being immutable for a year.</li>
+        <li><code>.github/workflows/ci.yml</code>: generates the photo fixtures that the PDF/photo gates need.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note" style="margin-top:14px">
+    Not the same bug: a report that says “Uploading” forever is the mock sync path (<code>sync.ts</code>), not the PDF chunk.
+    A PDF that builds but is blank is the PDF layout/photo path (<code>build.ts</code>). The inspector in the graph separates them.
+  </p>
+
+  <h2 id="login">Manager login — the shape that fits the request</h2>
+  <p class="note">
+    The client wants: “give the manager a code, they punch it in, they are in, and they see every report”.
+    That is a server feature. A code checked in the browser is another demo gate; a code checked by the Worker,
+    bound to a role and scope, is a real login.
+  </p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Recommended v1: manager access code</h3>
+      <ul>
+        <li>Office admin creates a manager with role <code>pm</code>/<code>executive</code> and scope <code>global</code>.</li>
+        <li>Server issues a short single-use code (8–10 chars, 24 h, hashed at rest, rate-limited, audited).</li>
+        <li>Manager opens <code>#/manager</code>, enters the code, gets an HttpOnly session cookie.</li>
+        <li>Code is single-use and device-bound after first use; lost code is reissued, never reused.</li>
+        <li>Same login supports supervisors later; the role/scope pair decides what is visible.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Then add, in this order</h3>
+      <ul>
+        <li><b>Passkeys</b> (WebAuthn) for recurring managers: Face ID / Windows Hello, no password to forget, phishing-resistant. Enrol after the first code login.</li>
+        <li><b>Cloudflare Access / company SSO</b> for directors and office staff, behind <code>AUTH_MODE=hybrid</code>.</li>
+        <li><b>Email + password</b> only as a fallback, with PBKDF2-HMAC-SHA256 and TOTP where required.</li>
+        <li>Do not build all four in v1. The code login is the smallest thing that satisfies the ask and leaves room for the others.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="tablewrap" style="margin-top:16px">
+    <table>
+      <thead><tr><th>Login method</th><th>Field friction</th><th>Security</th><th>Build cost</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><td><b>Manager code</b> (server-verified)</td><td>Very low — 8 characters, no password</td><td>Good with single-use + expiry + rate limit + device binding; weaker than a passkey</td><td>Low–medium</td><td>PM / supervisor first login; the client’s requested flow</td></tr>
+        <tr><td><b>Passkeys / WebAuthn</b></td><td>Low after enrolment</td><td>Strong, phishing-resistant, no shared secret</td><td>Medium</td><td>Recurring managers and executives</td></tr>
+        <tr><td><b>Cloudflare Access / SSO</b></td><td>Medium — company identity required</td><td>Strong + MFA + central revocation</td><td>Low if the company already has an IdP</td><td>Office staff, directors, admin</td></tr>
+        <tr><td><b>Email + password</b></td><td>High — resets, lockouts, typing on site</td><td>Depends entirely on implementation</td><td>High (4–6 weeks to do safely)</td><td>Fallback only</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <p><b>Non-negotiable:</b> the manager dashboard reads from the server, not from the phone’s Dexie database.
+    “See all reports” means the Worker resolves the session to a user, resolves that user to a scope, and only then queries D1.
+    Hiding a button in React is not access control.</p>
+  </div>
+
+  <h2 id="order">Build order (so each layer lands on a working base)</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Step</th><th>Ship</th><th>Must be true before the next step</th><th>Do not start yet</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>0 · Stabilise</b></td>
+          <td>PDF chunk recovery, SW update check, cache headers, CI fixtures, green main</td>
+          <td>Full e2e green; a pre-deploy page can export; offline shows a clear message</td>
+          <td>Schema, auth, dashboard</td>
+        </tr>
+        <tr>
+          <td><b>1 · Identity + registry</b></td>
+          <td>Worker entry, Hono API, org/site/project registry, manager code login, sessions, scope resolver</td>
+          <td>A manager code logs in and an unauthorised site returns 403; audit row written</td>
+          <td>Field sync</td>
+        </tr>
+        <tr>
+          <td><b>2 · Upload path</b></td>
+          <td>Dexie v3 (<code>siteId</code>, <code>clientReportId</code>, revision), real sync endpoint, photo upload through Worker, idempotency</td>
+          <td>One report uploaded 5 times = one cloud row; photo retry is a no-op</td>
+          <td>Dashboard editing</td>
+        </tr>
+        <tr>
+          <td><b>3 · Manager read</b></td>
+          <td><code>#/manager</code>: overview, search by name/site/date, report detail, archived PDF/CSV</td>
+          <td>Every query is scoped server-side and audited; dashboard p95 under 300 ms at pilot data</td>
+          <td>Two-way sync, comments</td>
+        </tr>
+        <tr>
+          <td><b>4 · Two-way + hardening</b></td>
+          <td>Pull cursor, conflict sheet, passkeys/SSO, rate limits, backups, restore drill</td>
+          <td>Conflict choices work offline-first; restore drill documented</td>
+          <td>Payroll, GPS, client portal</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    <p>
+      This file is a planning and debugging aid, not a deployment. It reflects the repository at
+      <code>ae8acf6</code> plus the 30 Nov 2026 stabilisation edits. Cloud boxes are proposals from
+      <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>; verify platform limits at implementation time.
+    </p>
+    <p>Pave-Con Ltd — Site Diary · Owned by the client · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
+  </footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const LAYERS = {
+    entry:   { name: "Entry & shell",      color: "#FCE501" },
+    screen:  { name: "Screens",            color: "#FCE501" },
+    data:    { name: "Local data & logic", color: "#7bd88f" },
+    media:   { name: "PDF & media",        color: "#c792ea" },
+    runtime: { name: "Offline runtime",    color: "#6ea8fe" },
+    host:    { name: "Hosting & network",  color: "#ff9f6e" },
+    client:  { name: "Client runtime",     color: "#FCE501" },
+    api:     { name: "Worker API",         color: "#5ee0d6" },
+    store:   { name: "Storage & jobs",     color: "#7bd88f" },
+    identity:{ name: "Identity providers", color: "#6ea8fe" },
+    ops:     { name: "Operations",         color: "#ff9f6e" }
+  };
+
+  function n(id, label, sub, layer, col, row, extra) {
+    return Object.assign({ id, label, sub, layer, col, row, risk: 0, planned: false, files: [], desc: "", failure: "" }, extra || {});
+  }
+
+  const CURRENT = {
+    title: "As built",
+    note: "Everything here runs in the browser or is served as a static file. There is no server-side identity, report store or manager view yet.",
+    cols: ["entry", "screen", "data", "media", "runtime", "host"],
+    nodes: [
+      n("index", "index.html", "theme.js · CSP · PWA metadata", "entry", 0, 0, {
+        risk: 2, files: ["app/index.html", "app/public/theme.js", "app/public/_headers"],
+        desc: "The only HTML document. Loads before React, paints the saved theme, and carries the PWA metadata and security headers.",
+        failure: "Bad CSP blocks fonts or the PDF chunk; missing metadata breaks install; a stale cached document pairs with deleted chunks."
+      }),
+      n("main", "main.tsx", "fonts · CSS · React root", "entry", 0, 1, {
+        files: ["app/src/main.tsx"], desc: "Mounts AppRoot (or the dev icon gallery). Self-hosted fonts only, no CDN.",
+        failure: "Mount fails and the page is blank; a stale main chunk imports deleted child chunks."
+      }),
+      n("app", "AppRoot / MainShell", "header · settings · banners", "entry", 0, 2, {
+        risk: 2, files: ["app/src/App.tsx"], desc: "Boots recovery + seed + sync, waits for the activation setting, then renders the shell, routes and PWA prompts.",
+        failure: "If activation state or boot recovery hangs, the app never renders; a bad banner can cover the header."
+      }),
+      n("config", "config.ts", "brand · flags · demo code", "entry", 0, 3, {
+        risk: 2, files: ["app/src/config.ts"], desc: "Single source for company details, feature flags and the demo activation code. Anything exported here is public in the bundle.",
+        failure: "A demo secret here is not a secret; a flag typo silently disables a feature."
+      }),
+
+      n("gate", "ActivationGate", "12-box demo code", "screen", 1, 0, {
+        risk: 3, files: ["app/src/components/ActivationGate.tsx"], desc: "Local SHA-256 compare against one hard-coded demo code. Its own comments say “DEMO GATE, NOT SECURITY”. Stores activation=on in Dexie.",
+        failure: "No accounts, no roles, no revocation, no audit. Clearing site data is a full reset. It cannot support a manager seeing other people’s reports."
+      }),
+      n("home", "Home", "saved-report index", "screen", 1, 1, {
+        files: ["app/src/Home.tsx"], desc: "Live list of local reports, open-today and open-any-date actions. Never writes a report.",
+        failure: "If Dexie is empty or blocked, the list is empty with no error; dates are device-local."
+      }),
+      n("diary", "DiaryScreen", "the form + action bar", "screen", 1, 2, {
+        risk: 2, files: ["app/src/diary/DiaryScreen.tsx", "app/src/diary/*.tsx"], desc: "One scrolling paper-order form: project/site, weather, lost time, equipment, materials, workforce, WIP, visitors, instructions, toolbox, photos, recorded by. Also owns PDF creation and the summary strip.",
+        failure: "The biggest file and the biggest coupling: a change to Report, autosave, photos or PDF lands here. Blur/save races can lose the last edit."
+      }),
+      n("settings", "SettingsSheet", "theme · install · lock", "screen", 1, 3, {
+        files: ["app/src/App.tsx", "app/src/components/SheetWrap.tsx"], desc: "Theme switch, install prompt, “Lock this phone” (clears activation only).",
+        failure: "Locking is not security; it returns to the gate but local data stays."
+      }),
+      n("undo", "UndoSnackbar", "persistent remove undo", "screen", 1, 4, {
+        files: ["app/src/components/UndoSnackbar.tsx", "app/src/components/undo.ts"], desc: "One persistent undo slot for destructive row/photo removals.",
+        failure: "A second delete replaces the first undo; the old action is lost."
+      }),
+      n("connection", "Offline / reconnect banner", "new 2026-11-30", "screen", 1, 5, {
+        risk: 1, files: ["app/src/App.tsx"], desc: "Shows when the device is offline and offers a flush-then-reload after reconnecting. Never auto-reloads under a half-filled form.",
+        failure: "If it reloads without flushing, the last autosave window is lost — it calls flushNow() first."
+      }),
+
+      n("db", "Dexie database", "reports · photos · memo · settings", "data", 2, 0, {
+        risk: 3, files: ["app/src/db.ts"], desc: "The only store. Versioned schema (v2), boot recovery for reports stuck in “uploading”, settings helpers, one-report-per-date lookup.",
+        failure: "Quota, blocked upgrade or a bad migration loses access to reports. No cloud backup exists today."
+      }),
+      n("autosave", "autosave", "400 ms flush + pagehide", "data", 2, 1, {
+        files: ["app/src/lib/autosave.ts", "app/src/lib/format.ts"], desc: "The diary registers its flush; navigation and page hide call flushNow().",
+        failure: "A flush error is swallowed; the screen must report it. Reload paths must call flushNow() first."
+      }),
+      n("sync", "sync.ts (mock)", "2/8/30 s backoff · locks", "data", 2, 2, {
+        risk: 3, files: ["app/src/sync.ts"], desc: "A simulated upload with a 10% random failure. No endpoint, no auth, no idempotency key. Reuses navigator.locks and online/visibility triggers.",
+        failure: "Wiring this to a real API without an idempotency key creates duplicate reports on retry."
+      }),
+      n("route", "Hash router", "#/ · #/report/date", "data", 2, 3, {
+        risk: 2, files: ["app/src/lib/route.ts"], desc: "Single route source. Only home and one date-based report screen exist; invalid hashes fall back home.",
+        failure: "Manager routes need to be added here; a second router would fight Back/Forward and PWA start_url."
+      }),
+      n("seed", "seedIfNeeded", "sample day", "data", 2, 4, {
+        files: ["app/src/seed.ts"], desc: "Creates the sample report once, so a new device has something to open.",
+        failure: "A bad sample date or partial seed can block the first-run screen."
+      }),
+
+      n("build", "pdf/build.ts", "pdfmake document definition", "media", 3, 0, {
+        risk: 3, files: ["app/src/pdf/build.ts", "app/src/pdf/pdfFonts.ts"], desc: "Builds the branded PDF from a Report and its photos: header, sections, photo grid, footer, page numbers. Imported lazily.",
+        failure: "A chunk error leaves Create PDF dead until recovery; a Report shape change silently blanks sections."
+      }),
+      n("pdfmake", "pdfmake + Barlow fonts", "~1.7 MB lazy payload", "media", 3, 1, {
+        risk: 2, files: ["app/src/pdf/pdfmake.d.ts", "app/src/pdf/fonts/*"], desc: "The PDF engine and embedded font files. Stable chunk names pdfmake.js and pdf-builder.js.",
+        failure: "Cached immutable, an old engine can survive a deploy; the first export is slow on 3G."
+      }),
+      n("shrink", "Photo shrink worker", "≤1600 px · ≤400 KB", "media", 3, 2, {
+        files: ["app/src/workers/shrink.worker.ts", "app/src/lib/photo.ts"], desc: "Decodes, rotates by EXIF, resizes and re-encodes photos before they enter Dexie.",
+        failure: "A worker failure rejects the photo; orientation or size regressions change the PDF layout."
+      }),
+      n("photos", "PhotoSection", "blob rows + caption groups", "media", 3, 3, {
+        risk: 1, files: ["app/src/diary/PhotoSection.tsx", "app/src/diary/PhotoCarousel.tsx"], desc: "Adds, previews, captions and deletes photos; stores Blobs in Dexie with reportId and groupId.",
+        failure: "IndexedDB quota is the real limit; a large report can fail at the last photo."
+      }),
+      n("download", "Share / Save PDF", "Blob download", "media", 4, 3, {
+        files: ["app/src/diary/DiaryScreen.tsx"], desc: "Holds the built Blob in memory; share sheet or an anchor download. Not persisted after reload.",
+        failure: "If the sheet is closed or the page reloads, the Blob is gone and the PDF must be rebuilt."
+      }),
+
+      n("sw", "Workbox service worker", "precache · update prompt", "runtime", 4, 0, {
+        risk: 3, files: ["app/vite.config.ts", "app/src/App.tsx"], desc: "Precaches the shell, fonts, PDF chunks and icons. registerType “prompt”; now checks for updates on boot and visibility.",
+        failure: "A stale precache is the usual cause of a page importing a chunk that no longer matches. A waiting worker can sit unnoticed."
+      }),
+      n("lazy", "lazy.ts recovery", "new 2026-11-30", "runtime", 4, 1, {
+        risk: 1, files: ["app/src/lib/lazy.ts"], desc: "Wraps the PDF dynamic import. Detects chunk-load errors; offline gives a retry message, online flushes, clears SW caches and reloads once.",
+        failure: "If this reloads twice it loops — a 30 s sessionStorage guard prevents that."
+      }),
+      n("manifest", "PWA manifest", "install · standalone", "runtime", 4, 2, {
+        files: ["app/vite.config.ts", "app/public/*"], desc: "Name, icons, start_url, display standalone, portrait.",
+        failure: "A wrong start_url or scope breaks installed launch; icon mismatch fails install checks."
+      }),
+
+      n("hosting", "Cloudflare Worker (assets)", "app/dist + SPA fallback", "host", 5, 0, {
+        risk: 2, files: ["wrangler.jsonc"], desc: "Static hosting only: serves app/dist and falls back to index.html for unknown paths. No API, D1 or R2 binding yet.",
+        failure: "SPA fallback returns HTML for a missing .js path, which looks like a module error rather than a 404."
+      }),
+      n("headers", "_headers", "CSP · cache · HSTS", "host", 5, 1, {
+        risk: 1, files: ["app/public/_headers"], desc: "CSP, framing, HSTS and cache rules. The two stable PDF chunks now revalidate instead of immutable.",
+        failure: "A CSP edit can block the PDF worker, blob images or fonts; a cache edit can pin an old chunk."
+      }),
+      n("weather", "open-meteo (off)", "optional weather suggestion", "host", 5, 2, {
+        risk: 0, files: ["app/src/config.ts", "app/vite.config.ts"], desc: "Network-only weather suggestion behind features.weatherSuggest=false.",
+        failure: "Network-only by design, so a failure can never break offline use."
+      })
+    ],
+    edges: [
+      ["index", "main"], ["main", "app"], ["config", "app"], ["config", "gate"],
+      ["app", "gate"], ["app", "home"], ["app", "diary"], ["app", "settings"],
+      ["app", "connection"], ["app", "sw"], ["app", "weather"], ["app", "manifest"],
+      ["home", "route"], ["diary", "route"], ["diary", "db"], ["diary", "autosave"],
+      ["diary", "build"], ["diary", "photos"], ["diary", "undo"],
+      ["photos", "shrink"], ["shrink", "db"], ["gate", "db"], ["autosave", "db"],
+      ["sync", "db"], ["seed", "db"], ["build", "pdfmake"], ["build", "db"],
+      ["build", "shrink"], ["build", "download"], ["lazy", "build"], ["lazy", "sw"],
+      ["sw", "index"], ["manifest", "sw"], ["hosting", "index"], ["hosting", "sw"],
+      ["hosting", "headers"]
+    ],
+    riskEdges: [["lazy", "build"], ["lazy", "sw"], ["gate", "db"], ["sync", "db"], ["hosting", "index"]]
+  };
+
+  const TARGET = {
+    title: "Cloud target",
+    note: "Additive on top of today: the field app keeps working offline, while the Worker adds identity, report storage, photos and the manager read path. Dashed boxes are not built.",
+    cols: ["client", "client", "api", "store", "identity", "ops"],
+    nodes: [
+      n("field", "Field PWA", "diary + offline PDF", "client", 0, 1, {
+        files: ["app/src/diary/DiaryScreen.tsx", "app/src/db.ts"], desc: "Today’s app. Keeps local-first saves and PDF export; gains a real outbox and site identity.",
+        failure: "If sync is required for saving, the whole offline promise is lost."
+      }),
+      n("manager", "Manager dashboard", "#/manager · read-only", "client", 0, 2, {
+        planned: true, risk: 2, files: ["app/src/App.tsx", "app/src/lib/route.ts"], desc: "New route and screen. Overview cards, search by recorded-by/worker/site/date, report detail, PDF/CSV.",
+        failure: "Rendering all reports client-side would leak scope and be slow; it must query the scoped API."
+      }),
+      n("managerCode", "Manager code entry", "8–10 chars · single use", "client", 0, 3, {
+        planned: true, risk: 1, files: ["app/src/components/ActivationGate.tsx (pattern only)"], desc: "Replaces the demo gate on the manager route. Posts the code to the Worker; never compares it in the browser.",
+        failure: "A locally checked code is not a login. The server must verify, expire, rate-limit and audit it."
+      }),
+      n("demo", "Demo activation", "unchanged · local only", "client", 0, 0, {
+        files: ["app/src/components/ActivationGate.tsx"], desc: "Stays as demoMode for the existing showcase; explicitly not production security.",
+        failure: "Never let demoMode reach a real report store or a real manager session."
+      }),
+
+      n("syncClient", "Sync client + outbox", "idempotent retry", "client", 1, 0, {
+        planned: true, risk: 3, files: ["app/src/sync.ts"], desc: "Replaces the mock: batches saved reports with clientReportId, payload hash and base revision; retries with the existing backoff and locks.",
+        failure: "Without a unique clientReportId, every retry can duplicate a report."
+      }),
+      n("apiClient", "API client", "cookie + CSRF + request id", "client", 1, 1, {
+        planned: true, files: ["new app/src/lib/api.ts"], desc: "One fetch wrapper: credentials include, X-CSRF-Token on mutations, typed errors, 401 handling.",
+        failure: "Scattered fetch calls drift on auth and error shape; offline errors look like server errors."
+      }),
+      n("authGuard", "Route guard", "convenience only", "client", 1, 2, {
+        planned: true, risk: 1, files: ["app/src/lib/route.ts"], desc: "Shows the code/login screen for #/manager and hides admin links. The API still checks every request.",
+        failure: "A client-only guard is bypassable; never treat it as authorization."
+      }),
+      n("dash", "Dashboard queries", "search · list · summary", "client", 1, 3, {
+        planned: true, files: ["new app/src/manager/*"], desc: "Fetches scoped report lists, detail and summary; URL carries filters. TanStack Query is a good fit if the dashboard grows.",
+        failure: "Filters that only exist in React state make shared/bookmarked searches wrong; keyset pagination must come from the server."
+      }),
+      n("pdfReuse", "PDF builder reuse", "archive + regenerate", "client", 1, 4, {
+        planned: true, files: ["app/src/pdf/build.ts"], desc: "The device uploads the PDF it already generated; the dashboard downloads the archived copy. On-demand regeneration reuses the same builder in a browser.",
+        failure: "Bundling pdfmake into the Worker is fragile; do not run the builder server-side without Browser Rendering."
+      }),
+
+      n("router", "Worker API", "Hono · /api/v1", "api", 2, 0, {
+        planned: true, files: ["new worker/src/index.ts"], desc: "One Worker entry next to static assets. Hono routing, request id, error envelope, auth middleware, scope middleware.",
+        failure: "One giant handler becomes untestable; every route must share the scope resolver."
+      }),
+      n("auth", "Auth service", "code · passkey · session", "api", 2, 1, {
+        planned: true, risk: 3, files: ["new worker/src/auth/*"], desc: "Verifies manager codes and passkeys, creates/rotates sessions, revokes on logout, rate-limits attempts, writes audit rows.",
+        failure: "Password/code comparison in the client, missing expiry, or storing raw codes are the classic breaks."
+      }),
+      n("scope", "Scope resolver", "one function, every route", "api", 2, 2, {
+        planned: true, risk: 3, files: ["new worker/src/auth/scope.ts"], desc: "Resolves user → role + scope → allowed org/project/site ids. Used by sync push, list, detail, photo, PDF and CSV.",
+        failure: "Two scope implementations drift; one forgotten endpoint leaks another site."
+      }),
+      n("reports", "Report service", "push · list · revisions", "api", 2, 3, {
+        planned: true, risk: 2, files: ["new worker/src/reports/*"], desc: "Validates the payload server-side, recomputes totals, writes report + revision + FTS + audit in one D1 batch.",
+        failure: "Trusting client totals or writing head and search index separately produces mismatched reports."
+      }),
+      n("photosvc", "Photo service", "Worker upload → R2", "api", 2, 4, {
+        planned: true, files: ["new worker/src/photos/*"], desc: "Streams the already-shrunk JPEG through the Worker, verifies sha256/size/type, writes a content-addressed R2 object and a blob row.",
+        failure: "Presigned R2 URLs require the S3 API, not the Worker binding; skip presigning in v1."
+      }),
+      n("pdfsvc", "PDF / export service", "archive · CSV · signed URL", "api", 2, 5, {
+        planned: true, files: ["new worker/src/exports/*"], desc: "Stores the device-generated PDF per revision and streams archived exports. CSV is generated server-side from the filtered set.",
+        failure: "An export that bypasses the filter or is not audited leaks data."
+      }),
+      n("audit", "Audit service", "append-only", "api", 2, 6, {
+        planned: true, files: ["new worker/src/audit.ts"], desc: "Records login, failed login, view, export, edit, delete, role change and site change with actor, request id and timestamp.",
+        failure: "Logging tokens or passwords is a breach; editing audit rows destroys the evidence."
+      }),
+
+      n("d1", "D1 (SQLite)", "reports · users · sites · audit", "store", 3, 0, {
+        planned: true, risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "Primary relational store with org tenancy, partial unique index for one active report per site/day, revisions and audit.",
+        failure: "10 GB per database, single-threaded writes, 2 MB rows; photos must stay in R2."
+      }),
+      n("fts", "FTS5 index", "name / site / notes search", "store", 3, 1, {
+        planned: true, files: ["docs/backend/schema-v2.sql"], desc: "Standalone FTS5 table written in the same batch as the report head; bm25 ranking for the manager search.",
+        failure: "D1 limits LIKE patterns to 50 bytes; do not substitute leading-wildcard LIKE."
+      }),
+      n("r2", "R2", "photos + archived PDFs", "store", 3, 2, {
+        planned: true, files: ["docs/SCALABILITY_PLAN.md §8.5"], desc: "Object storage for compressed JPEGs and archived PDF artifacts; free egress.",
+        failure: "Orphaned objects grow cost; a cleanup cron is required for failed uploads."
+      }),
+      n("queue", "Queues + Cron", "thumbnails · email · cleanup", "store", 3, 3, {
+        planned: true, files: ["new worker/src/jobs/*"], desc: "Async work off the request path: thumbnails, invite email, retention, orphan cleanup and nightly summary reconciliation.",
+        failure: "Synchronous email or thumbnail work makes login/report saves time out."
+      }),
+      n("rate", "Rate limiting", "login · sync · export", "store", 3, 4, {
+        planned: true, files: ["new worker/src/rate.ts"], desc: "Cloudflare rate-limit binding plus per-account failure counters in D1; outer WAF rule for /api/auth/*.",
+        failure: "In-memory counters reset per isolate and do not limit across locations."
+      }),
+      n("idem", "Idempotency", "clientReportId · request keys", "store", 3, 5, {
+        planned: true, files: ["docs/backend/schema-v2.sql"], desc: "Unique client report id and a 24 h idempotency table for non-sync writes.",
+        failure: "A retried export or invite without a key duplicates side effects."
+      }),
+
+      n("codes", "Manager codes", "hashed · expiring · audited", "identity", 4, 0, {
+        planned: true, risk: 2, files: ["new worker/src/auth/codes.ts"], desc: "Server-issued short codes bound to a user, org, role and scope. Stored as SHA-256 hashes, single use, device-bound after first use.",
+        failure: "Reusable or long-lived codes become shared passwords; no audit means no attribution."
+      }),
+      n("passkey", "Passkeys / WebAuthn", "Face ID · Windows Hello", "identity", 4, 1, {
+        planned: true, files: ["new worker/src/auth/passkeys.ts"], desc: "Optional strong factor for recurring managers, enrolled after the first code login. Verify with SimpleWebAuthn in the Worker.",
+        failure: "A user with no recovery path is locked out; plan a re-issue flow and keep one fallback."
+      }),
+      n("access", "Cloudflare Access", "company SSO / MFA", "identity", 4, 2, {
+        planned: true, files: ["new worker/src/auth/access.ts"], desc: "Optional identity-aware proxy for office staff. Worker validates the Access JWT and maps the email to an invited user.",
+        failure: "Auto-creating admins from unknown emails is an escalation path; unknown users get 403."
+      }),
+
+      n("email", "Email", "invites · resets", "ops", 5, 0, {
+        planned: true, files: ["new worker/src/email.ts"], desc: "One transactional provider for invite and reset links; generic responses whether or not an address exists.",
+        failure: "Login emails that fail silently leave users locked out; deliverability needs a verified domain."
+      }),
+      n("logs", "Logs + Tail Workers", "errors · latency", "ops", 5, 1, {
+        planned: true, files: ["wrangler.jsonc"], desc: "Workers Logs for request errors, login failures, sync backlog and query duration; Tail Worker for durable shipping.",
+        failure: "No alerting means a sync outage is discovered by the client, not by you."
+      }),
+      n("backup", "D1 Time Travel + R2 export", "restore drill", "ops", 5, 2, {
+        planned: true, files: ["docs/SCALABILITY_REVIEW.md"], desc: "Time Travel for point-in-time restore plus a weekly logical export; test the restore, do not just enable it.",
+        failure: "An untested backup is a hope, not a recovery plan."
+      })
+    ],
+    edges: [
+      ["field", "syncClient"], ["field", "pdfReuse"], ["manager", "dash"],
+      ["managerCode", "apiClient"], ["dash", "apiClient"], ["syncClient", "apiClient"],
+      ["pdfReuse", "apiClient"], ["apiClient", "router"], ["authGuard", "manager"],
+      ["router", "auth"], ["router", "scope"], ["router", "reports"],
+      ["router", "photosvc"], ["router", "pdfsvc"], ["router", "audit"],
+      ["auth", "codes"], ["auth", "passkey"], ["auth", "access"], ["auth", "rate"],
+      ["auth", "d1"], ["auth", "email"], ["scope", "d1"], ["reports", "d1"],
+      ["reports", "fts"], ["reports", "idem"], ["reports", "queue"],
+      ["photosvc", "r2"], ["photosvc", "idem"], ["pdfsvc", "r2"], ["pdfsvc", "d1"],
+      ["audit", "d1"], ["audit", "logs"], ["codes", "d1"], ["passkey", "d1"],
+      ["access", "d1"], ["rate", "d1"], ["queue", "email"], ["d1", "backup"],
+      ["r2", "backup"], ["managerCode", "codes"], ["manager", "authGuard"]
+    ],
+    riskEdges: [["managerCode", "apiClient"], ["syncClient", "apiClient"], ["auth", "codes"], ["scope", "d1"], ["reports", "idem"]]
+  };
+
+  const LOGIN = {
+    title: "Manager login flow",
+    note: "The same path serves a PM, director or supervisor. The role/scope stored with the code decides what the dashboard can read after the session exists.",
+    cols: ["client", "client", "api", "store", "api", "client", "client"],
+    nodes: [
+      n("manager", "Manager opens app", "#/manager", "client", 0, 1, {
+        risk: 0, desc: "The manager route is reachable from the home screen. No report data is fetched before a session exists.",
+        failure: "If the route renders the dashboard shell before auth, it can show stale cached data."
+      }),
+      n("code", "Enters the code", "8–10 characters", "client", 1, 0, {
+        risk: 1, files: ["new app/src/manager/CodeLogin.tsx"], desc: "One input, paste-friendly, large touch targets, no account picker. The code is sent once over HTTPS.",
+        failure: "Autocomplete or caps-lock mistakes; no clear “code expired” message."
+      }),
+      n("passkey", "Or uses a passkey", "Face ID / Hello", "client", 1, 2, {
+        planned: true, desc: "After the first code login the manager can enrol a passkey; later logins skip typing.",
+        failure: "A lost device needs a re-issue path; do not make passkeys the only way in during v1."
+      }),
+      n("api", "POST /auth/code", "HTTPS · rate limited", "api", 2, 0, {
+        risk: 2, files: ["new worker/src/routes/auth.ts"], desc: "Accepts the code, applies IP + code-family rate limits, and never reveals whether the code or the user exists.",
+        failure: "Unlimited attempts turn a short code into a brute-force target."
+      }),
+      n("ratelimit", "Rate limit check", "IP + account", "api", 2, 2, {
+        risk: 1, desc: "Cloudflare binding plus a D1 failure counter. Lock after repeated failures, with an audit entry.",
+        failure: "Per-isolate counters do not survive a cold start."
+      }),
+      n("lookup", "Hashed lookup", "login_codes", "store", 3, 0, {
+        risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "SHA-256(code) lookup, check expiry, used_at, max_uses and device binding. Mark used in the same transaction.",
+        failure: "A race between two submissions can consume one code twice if the update is not conditional."
+      }),
+      n("d1", "D1", "users · codes · sessions", "store", 3, 2, {
+        risk: 2, desc: "The only source of truth for identity. Codes are hashes; raw codes exist only in the office hand-off.",
+        failure: "D1 unavailable means no new logins; existing local reports remain readable."
+      }),
+      n("session", "Session issued", "HttpOnly · Secure · SameSite=Lax", "api", 4, 1, {
+        risk: 2, desc: "32 random bytes, only the hash stored. Cookie + CSRF token; role/scope resolved into the session context.",
+        failure: "Storing the token in localStorage exposes it to XSS; a missing CSRF check enables cross-site writes."
+      }),
+      n("scope", "Scope resolver", "global / project / site / own", "api", 4, 3, {
+        risk: 3, desc: "One function maps the session to allowed org/project/site ids. The manager default is global; a supervisor is site-scoped.",
+        failure: "A dashboard query that forgets the scope returns every org’s reports."
+      }),
+      n("dashboard", "Dashboard", "all reports they may see", "client", 5, 1, {
+        risk: 2, desc: "Overview cards, search, list and report detail. Every filter lives in the URL. Reads live from the API, not from Dexie.",
+        failure: "Client-side filtering of a full dump is both slow and a data leak."
+      }),
+      n("detail", "Report detail", "sections + photos", "client", 6, 0, {
+        risk: 1, desc: "Reuses the form’s read-only sections. Opens the full report and its photos.",
+        failure: "A second renderer drifts from the field form and the PDF."
+      }),
+      n("pdf", "Download PDF / CSV", "archived + audited", "client", 6, 2, {
+        risk: 1, desc: "Downloads the archived PDF for that revision, or a server-generated CSV of the current filter. Both are audited.",
+        failure: "Exporting before the archive job runs forces regeneration and can produce a different layout."
+      }),
+      n("audit", "Audit log", "login · view · export", "store", 3, 4, {
+        risk: 1, files: ["docs/backend/schema-v2.sql"], desc: "Every login, failed attempt, view and export writes an immutable row with actor, request id and time.",
+        failure: "No audit means an export or a scope change cannot be attributed."
+      })
+    ],
+    edges: [
+      ["manager", "code"], ["manager", "passkey"], ["code", "api"], ["passkey", "api"],
+      ["api", "ratelimit"], ["ratelimit", "lookup"], ["lookup", "d1"],
+      ["d1", "session"], ["session", "scope"], ["scope", "dashboard"],
+      ["dashboard", "detail"], ["dashboard", "pdf"], ["api", "audit"],
+      ["session", "audit"], ["detail", "audit"], ["pdf", "audit"],
+      ["ratelimit", "audit"]
+    ],
+    riskEdges: [["lookup", "d1"], ["session", "scope"], ["scope", "dashboard"]]
+  };
+
+  const GRAPHS = { current: CURRENT, target: TARGET, login: LOGIN };
+  const NS = "http://www.w3.org/2000/svg";
+  const NW = 196, NH = 66, COLW = 238, ROWH = 104, X0 = 34, Y0 = 92;
+
+  const canvas = document.getElementById("canvas");
+  const side = document.getElementById("side");
+  const legend = document.getElementById("legend");
+  const meta = document.getElementById("graphMeta");
+  const stageNote = document.getElementById("stageNote");
+  const search = document.getElementById("search");
+  const riskOnly = document.getElementById("riskOnly");
+
+  let activeKey = "current";
+  let selected = null;
+  let filter = "";
+  let riskFilter = false;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function graph() { return GRAPHS[activeKey]; }
+  function nodeById(g, id) { return g.nodes.find((n) => n.id === id); }
+  function layerOf(g, id) { return LAYERS[id] || LAYERS[g.cols[0]]; }
+
+  function nodeMatches(nd) {
+    if (riskFilter && nd.risk < 1) return false;
+    if (!filter) return true;
+    const hay = [nd.id, nd.label, nd.sub, nd.desc, nd.failure, (nd.files || []).join(" ")].join(" ").toLowerCase();
+    return hay.includes(filter);
+  }
+
+  function neighbours(g, id) {
+    const out = new Set();
+    for (const [a, b] of g.edges) {
+      if (a === id) out.add(b);
+      if (b === id) out.add(a);
+    }
+    return out;
+  }
+
+  function edgePath(a, b, idx) {
+    const ax = X0 + a.col * COLW, ay = Y0 + a.row * ROWH + NH / 2;
+    const bx = X0 + b.col * COLW, by = Y0 + b.row * ROWH + NH / 2;
+    if (a.col === b.col) {
+      const cx = ax + NW;
+      const lane = cx + 26 + (idx % 5) * 9;
+      if (b.row > a.row) {
+        const sy = ay + NH / 2 - 6, ty = by - NH / 2 + 6;
+        return `M ${cx} ${sy} C ${lane} ${sy}, ${lane} ${ty}, ${bx + NW} ${ty}`;
+      }
+      const sy = ay - NH / 2 + 6, ty = by + NH / 2 - 6;
+      return `M ${cx} ${sy} C ${lane} ${sy}, ${lane} ${ty}, ${bx + NW} ${ty}`;
+    }
+    const sx = ax + NW, sy = ay;
+    const tx = bx, ty = by;
+    const dx = Math.max(46, Math.abs(tx - sx) / 2);
+    return `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+  }
+
+  function render() {
+    const g = graph();
+    const maxRow = Math.max(...g.nodes.map((n) => n.row));
+    const width = X0 + g.cols.length * COLW + 90;
+    const height = Y0 + (maxRow + 1) * ROWH + 30;
+
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", g.title + " dependency graph");
+
+    const defs = document.createElementNS(NS, "defs");
+    defs.innerHTML =
+      `<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="rgba(255,255,255,.42)"/></marker>` +
+      `<marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FCE501"/></marker>`;
+    svg.appendChild(defs);
+
+    // column headers
+    g.cols.forEach((layerKey, i) => {
+      const t = document.createElementNS(NS, "text");
+      t.setAttribute("x", X0 + i * COLW);
+      t.setAttribute("y", 44);
+      t.setAttribute("class", "colhead");
+      t.textContent = (LAYERS[layerKey] || LAYERS.client).name;
+      svg.appendChild(t);
+    });
+
+    // edges
+    const edgeEls = [];
+    g.edges.forEach(([from, to], idx) => {
+      const a = nodeById(g, from), b = nodeById(g, to);
+      if (!a || !b) return;
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", edgePath(a, b, idx));
+      const isRisk = (g.riskEdges || []).some(([x, y]) => x === from && y === to);
+      path.setAttribute("class", "edge" + (isRisk ? " riskline" : ""));
+      path.dataset.from = from; path.dataset.to = to;
+      svg.appendChild(path);
+      edgeEls.push(path);
+    });
+
+    // nodes
+    const nodeEls = {};
+    g.nodes.forEach((nd) => {
+      const layer = (LAYERS[nd.layer] || LAYERS.client);
+      const x = X0 + nd.col * COLW, y = Y0 + nd.row * ROWH;
+      const grp = document.createElementNS(NS, "g");
+      grp.setAttribute("class", "node risk" + nd.risk + (nd.planned ? " plan" : ""));
+      grp.dataset.id = nd.id;
+      grp.setAttribute("tabindex", "0");
+      grp.setAttribute("role", "button");
+      grp.setAttribute("aria-label", nd.label + ". " + (nd.sub || ""));
+      grp.style.outline = "none";
+
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("class", "box");
+      rect.setAttribute("x", x); rect.setAttribute("y", y);
+      rect.setAttribute("width", NW); rect.setAttribute("height", NH);
+      rect.setAttribute("rx", 12);
+      rect.setAttribute("stroke", layer.color);
+      rect.setAttribute("stroke-opacity", nd.planned ? ".65" : ".42");
+      grp.appendChild(rect);
+
+      const t1 = document.createElementNS(NS, "text");
+      t1.setAttribute("class", "t1");
+      t1.setAttribute("x", x + 14); t1.setAttribute("y", y + 26);
+      t1.textContent = nd.label;
+      grp.appendChild(t1);
+
+      const t2 = document.createElementNS(NS, "text");
+      t2.setAttribute("class", "t2");
+      t2.setAttribute("x", x + 14); t2.setAttribute("y", y + 44);
+      t2.textContent = nd.sub || "";
+      grp.appendChild(t2);
+
+      if (nd.risk >= 2) {
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("class", "rdot");
+        dot.setAttribute("cx", x + NW - 13); dot.setAttribute("cy", y + 13); dot.setAttribute("r", 3.6);
+        if (nd.risk === 3) dot.setAttribute("fill", "#ff6b6b");
+        else dot.setAttribute("fill", "#ffbf5e");
+        grp.appendChild(dot);
+      }
+
+      grp.addEventListener("click", () => select(nd.id));
+      grp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(nd.id); }
+      });
+      grp.addEventListener("mouseenter", () => highlight(nd.id, false));
+      grp.addEventListener("mouseleave", () => highlight(selected, false));
+
+      svg.appendChild(grp);
+      nodeEls[nd.id] = grp;
+    });
+
+    canvas.replaceChildren(svg);
+    canvas._svg = svg;
+    canvas._nodeEls = nodeEls;
+    canvas._edgeEls = edgeEls;
+
+    // legend
+    const seen = new Set();
+    legend.innerHTML = g.cols.map((key) => {
+      if (seen.has(key)) return "";
+      seen.add(key);
+      const l = LAYERS[key] || LAYERS.client;
+      return `<span><i class="dot" style="background:${l.color}"></i>${esc(l.name)}</span>`;
+    }).join("") + `<span><i class="dot" style="background:transparent;border:1.5px solid #ff6b6b"></i>High failure impact</span><span><i class="dot" style="background:transparent;border:1.5px dashed #a8a8a0"></i>Planned</span>`;
+
+    meta.textContent = g.nodes.length + " nodes · " + g.edges.length + " links";
+    stageNote.textContent = g.note;
+    applyFilters();
+    if (selected && nodeById(g, selected)) {
+      select(selected, true);
+    } else {
+      selected = null;
+      resetSide();
+    }
+  }
+
+  function applyFilters() {
+    const g = graph();
+    const svg = canvas._svg;
+    if (!svg) return;
+    const nodeEls = canvas._nodeEls;
+    const edgeEls = canvas._edgeEls;
+    const keep = new Set(g.nodes.filter(nodeMatches).map((n) => n.id));
+    g.nodes.forEach((nd) => {
+      const el = nodeEls[nd.id];
+      if (el) el.classList.toggle("dim", !keep.has(nd.id));
+    });
+    edgeEls.forEach((p) => {
+      const a = p.dataset.from, b = p.dataset.to;
+      const show = keep.has(a) && keep.has(b);
+      p.classList.toggle("dim", !show);
+    });
+    if (selected) highlight(selected, true);
+  }
+
+  function highlight(id, force) {
+    const g = graph();
+    const svg = canvas._svg;
+    if (!svg) return;
+    const nodeEls = canvas._nodeEls;
+    const edgeEls = canvas._edgeEls;
+    const near = id ? neighbours(g, id) : new Set();
+    const on = id !== null;
+
+    Object.entries(nodeEls).forEach(([nid, el]) => {
+      el.classList.toggle("sel", on && nid === id);
+      if (on && !force) {
+        const dim = nid !== id && !near.has(nid);
+        if (filter || riskFilter) el.classList.toggle("dim", dim || !nodeMatches(nodeById(g, nid)));
+        else el.classList.toggle("dim", dim);
+      }
+    });
+    edgeEls.forEach((p) => {
+      const hot = on && (p.dataset.from === id || p.dataset.to === id);
+      p.classList.toggle("hot", hot);
+      if (!filter && !riskFilter) p.classList.toggle("dim", on && !hot);
+    });
+  }
+
+  function resetSide() {
+    side.innerHTML = `<div class="kicker">Inspector</div><h3>Pick a node</h3>
+      <p class="sub">Click a box in the graph to see what it owns, what it needs, what needs it, and what breaks if it fails.</p>
+      <p class="hint">Arrow = depends on. Red outline = high failure impact. Dashed = planned.</p>`;
+  }
+
+  function riskBadge(risk) {
+    const map = {
+      3: ["r3", "Critical impact"],
+      2: ["r2", "High impact"],
+      1: ["r1", "Watch"],
+      0: ["r0", "Low impact"]
+    };
+    const [c, label] = map[risk] || map[0];
+    return `<span class="badge ${c}">${label}</span>`;
+  }
+
+  function select(id, rerender) {
+    const g = graph();
+    const nd = nodeById(g, id);
+    if (!nd) return;
+    selected = id;
+    if (!rerender && !filter && !riskFilter) highlight(id, false);
+
+    const deps = g.edges.filter(([, b]) => b === id).map(([a]) => a);
+    const users = g.edges.filter(([a]) => a === id).map(([, b]) => b);
+    const label = (nid) => {
+      const other = nodeById(g, nid);
+      return other ? `<span class="chip">${esc(other.label)}</span>` : "";
+    };
+    const layer = LAYERS[nd.layer] || LAYERS.client;
+
+    side.innerHTML = `
+      <div class="kicker">${esc(layer.name)}${nd.planned ? " · planned" : ""}</div>
+      <h3>${esc(nd.label)}</h3>
+      <p class="sub">${esc(nd.sub || "")}</p>
+      <div>${riskBadge(nd.risk)}</div>
+      ${nd.desc ? `<div class="row"><b>What it is</b><div>${esc(nd.desc)}</div></div>` : ""}
+      ${nd.files && nd.files.length ? `<div class="row"><b>Files</b><div>${nd.files.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div></div>` : ""}
+      <div class="row"><b>Depends on</b><div>${deps.length ? deps.map(label).join("") : '<span class="empty">nothing in this view</span>'}</div></div>
+      <div class="row"><b>Used by</b><div>${users.length ? users.map(label).join("") : '<span class="empty">nothing in this view</span>'}</div></div>
+      ${nd.failure ? `<div class="row"><b>If it fails</b><div>${esc(nd.failure)}</div></div>` : ""}
+    `;
+  }
+
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activeKey = tab.dataset.graph;
+      selected = null;
+      document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+      render();
+    });
+  });
+
+  search.addEventListener("input", () => {
+    filter = search.value.trim().toLowerCase();
+    applyFilters();
+  });
+  riskOnly.addEventListener("change", () => {
+    riskFilter = riskOnly.checked;
+    applyFilters();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

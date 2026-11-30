@@ -22,6 +22,7 @@ import {
 import { fmtDay, fmtFull, fmtTime, fmtBytes, fmtHours } from "../lib/format";
 import { SEED } from "../seed";
 import { registerFlush, clearFlush, flushNow } from "../lib/autosave";
+import { importWithRecovery } from "../lib/lazy";
 import { goAllReports } from "../lib/route";
 import { Icon } from "../icons";
 import {
@@ -997,8 +998,12 @@ export function DiaryScreen({
     setPdfWarning(null);
     setBuilding(true);
     try {
-      // Lazy-load pdfmake + embedded fonts so first paint stays small.
-      const { buildPdf } = await import("../pdf/build");
+      // Lazy-load pdfmake + embedded fonts so first paint stays small. If the
+      // chunk is stale or missing, recovery saves first, then reloads once.
+      const { buildPdf } = await importWithRecovery(
+        () => import("../pdf/build"),
+        flushNow
+      );
       const photos = await db.photos.where("reportId").equals(r.id).toArray();
       await bumpMemo("recordedby", r.recordedBy);
       if (r.project) await bumpMemo("project", r.project);
