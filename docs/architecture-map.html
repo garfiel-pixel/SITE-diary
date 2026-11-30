@@ -152,7 +152,7 @@
     </p>
     <div class="meta">
       Generated 30 November 2026 · static, self-contained file (no network, no CDN) ·
-      code baseline <code>ae8acf6</code>
+      code baseline <code>fda45d2</code> · CI green · deployed 30 Nov 2026
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
@@ -291,7 +291,8 @@
   <h2 id="risk">Bug-risk register</h2>
   <p class="note">
     Ranked by how likely the bug is and how much of the job it stops. “Guard” is what should exist in code or process.
-    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed in this pass; they still need CI evidence.
+    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed in this pass and verified by CI run
+    <code>46502417242</code> (build + 35 e2e gates, CodeQL green).
   </p>
   <div class="tablewrap">
     <table>
@@ -302,7 +303,7 @@
           <td>Lazy PDF chunk cannot load</td>
           <td>Page open across a deploy, stale SW cache, offline, or a missing asset</td>
           <td>“Failed to fetch dynamically imported module …/pdf-builder.js”; Create PDF dead until reload</td>
-          <td><b>Fixed 2026-11-30:</b> stable chunk names already existed; added cache revalidation for the two stable chunks, boot/visibility update check, one-shot recovery that flushes and reloads, and an offline/back-online banner. <span class="pill ok">verify in CI</span></td>
+          <td><b>Fixed 2026-11-30:</b> stable chunk names already existed; added cache revalidation for the two stable chunks, boot/visibility update check, one-shot recovery that flushes and reloads, and an offline/back-online banner. <span class="pill ok">verified in CI</span></td>
         </tr>
         <tr>
           <td class="sev c">Critical</td>
@@ -513,7 +514,7 @@
   <footer>
     <p>
       This file is a planning and debugging aid, not a deployment. It reflects the repository at
-      <code>ae8acf6</code> plus the 30 Nov 2026 stabilisation edits. Cloud boxes are proposals from
+      <code>fda45d2</code> plus the 30 Nov 2026 stabilisation edits. Cloud boxes are proposals from
       <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>; verify platform limits at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · Owned by the client · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>

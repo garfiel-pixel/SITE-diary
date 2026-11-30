@@ -27,9 +27,8 @@ These are stabilisation fixes, not cloud work. They make the current app safe to
 | CI fixtures | `.github/workflows/ci.yml` | The e2e job never generated `artifacts/fixtures`, so the PDF, photo and full-form gates failed with `ENOENT`. The job now runs `npm run make-fixtures` before the gates. |
 
 **Verified locally:** `npm run build` passes. The three previously failing gates (`export-full-form`, `g4-photos`, `g5-pdf`) pass after fixtures are generated (34 s, 3 passed), and the complete Playwright suite passes (35 passed, 4.4 min), including the offline/service-worker and accessibility gates.  
-**Not yet verified on GitHub:** the workflow fix only turns `main` green after the next push. The last `main` CI run (2026-11-23, `45141703801`) failed on those three tests; CodeQL passed.
-
-**Live-site check:** `https://site-diary.garfieldprocis.workers.dev/assets/pdf-builder.js` currently returns `200`, `text/javascript`. The error was therefore a cache/pairing problem, not a missing deploy. The recovery path and revalidation headers address that class of failure.
+**Verified on GitHub:** run [`46502417242`](https://github.com/garfiel-pixel/SITE-diary/actions/runs/46502417242) passed the build and all 35 e2e gates; CodeQL run `46502417402` passed. The first green attempt exposed two additional timing flakes (an axe scan sampled mid-transition theme colours, and the equipment count read before the live query rendered), fixed in `fda45d2`.  
+**Deployed:** Worker `site-diary`, version `e2addd47-773a-4e5c-87e6-d1428c3b5f42`. Live `/assets/pdf-builder.js` returns `200`, `text/javascript`, `Cache-Control: no-cache`; the live bundle contains the recovery and reconnect code. The original error was a cache/pairing problem, not a missing deploy.
 
 ---
 
@@ -367,6 +366,6 @@ The full register, with symptoms and existing guards, is in the HTML map.
 
 ## 14. Change log
 
-- **2026-11-30** — stabilisation fixes (PDF chunk recovery, update-on-boot, stable-chunk cache headers, reconnect banner, CI fixtures); manager code/passkey login chosen; platform choices named; architecture map published; P1 estimate corrected.
+- **2026-11-30** — stabilisation fixes (PDF chunk recovery, update-on-boot, stable-chunk cache headers, reconnect banner, CI fixtures); manager code/passkey login chosen; platform choices named; architecture map published; P1 estimate corrected. Pushed as `393881e`, CI flakes fixed in `fda45d2`, `main` CI and CodeQL green, Worker `site-diary` deployed.
 - **2026-11-23** — technical review and corrected D1 schema.
 - **2026-11-09** — original scalability plan.
