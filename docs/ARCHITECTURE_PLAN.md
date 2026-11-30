@@ -1,5 +1,7 @@
 # Architecture & Manager Access — revised plan (v2)
 
+> **Superseded for implementation by build directive v3 (30 Nov 2026).** Where this file disagrees with the directive, the directive wins. The map and this plan are calibrated to it; the directive's own gates decide when work may advance.
+
 **Project:** Masterbuilders Site Diary (Pave-Con Ltd)  
 **Date:** 2026-11-30  
 **Status:** Planning only — no cloud code is written by this document  

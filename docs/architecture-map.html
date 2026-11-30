@@ -151,13 +151,14 @@
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
     </p>
     <div class="meta">
-      Generated 30 November 2026 · static, self-contained file (no network, no CDN) ·
-      code baseline <code>fda45d2</code> · CI green · deployed 30 Nov 2026
+      Generated 30 November 2026 · calibrated to build directive v3 · static, self-contained file (no network, no CDN) ·
+      code baseline <code>7bb9c78</code> · CI green · deployed 30 Nov 2026
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
       <span class="pill warn">Cloud layers are planned, not deployed</span>
-      <span class="pill">Manager login = new subsystem</span>
+      <span class="pill">Decisions locked in directive v3</span>
+      <span class="pill warn">Bindings not provisioned yet</span>
     </div>
     <nav class="toc" aria-label="On this page">
       <a href="#map">Dependency map</a>
@@ -165,7 +166,9 @@
       <a href="#risk">Bug-risk register</a>
       <a href="#pdf">Why the PDF failed</a>
       <a href="#login">Manager login</a>
+      <a href="#locked">Locked decisions</a>
       <a href="#order">Build order</a>
+      <a href="#ready">Readiness</a>
     </nav>
   </div>
 </header>
@@ -176,8 +179,10 @@
     Read the graph left to right: an arrow means <b>“depends on / calls”</b>. Red outlines are the
     places where a single failure stops the user. Dashed boxes in the cloud views are not built yet.
     The reviewed plan is <a href="./SCALABILITY_PLAN.md">SCALABILITY_PLAN.md</a>, its corrections are
-    <a href="./SCALABILITY_REVIEW.md">SCALABILITY_REVIEW.md</a>, and the revised implementation plan is
+    <a href="./SCALABILITY_REVIEW.md">SCALABILITY_REVIEW.md</a>, and the earlier revised plan is
     <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>.
+    <b>Implementation is governed by build directive v3</b> (30 Nov 2026): this page is calibrated to it, and
+    where the two disagree the directive wins.
   </p>
 
   <h2 id="map">Dependency map</h2>
@@ -225,16 +230,16 @@
       </thead>
       <tbody>
         <tr>
-          <td><b>Report shape</b> (weather, time lost, equipment, materials, workforce, toolbox, photos)</td>
-          <td><code>app/src/db.ts</code></td>
-          <td>Diary form, PDF builder, Dexie, future sync payload, dashboard detail</td>
-          <td>PDF sections blank; sync rejected; dashboard shows wrong totals. Add a version field before cloud sync.</td>
+                     <td><b>Report shape</b> (weather, time lost, equipment, materials, workforce, toolbox, photos)</td>
+           <td><code>app/src/db.ts</code> today → <code>packages/contracts</code> (planned)</td>
+           <td>Diary form, PDF builder, Dexie, sync payload, dashboard detail</td>
+           <td>PDF sections blank; sync rejected; dashboard shows wrong totals. One schema with <code>payload_schema</code> and upcasters is the fix; the server recomputes every derived total.</td>
         </tr>
         <tr>
-          <td><b>Report status</b> <code>draft → saved → uploading → uploaded</code></td>
-          <td><code>app/src/db.ts</code>, <code>app/src/sync.ts</code></td>
-          <td>Home list labels, boot recovery, retry loop</td>
-          <td>Report stuck “Uploading” forever; duplicate upload attempts.</td>
+                     <td><b>Report status</b> <code>localRev · syncedRev · submittedRev</code> (replaces the four-state <code>syncState</code>)</td>
+           <td><code>app/src/db.ts</code>, <code>app/src/sync.ts</code></td>
+           <td>Home list labels, boot recovery, retry loop, Submit</td>
+           <td>A four-state field cannot express “edited after submit”: the UI lies about what the office has. Status is computed from the counters, and Submit creates an immutable revision.</td>
         </tr>
         <tr>
           <td><b>Route</b> <code>#/</code> and <code>#/report/YYYY-MM-DD</code></td>
@@ -243,10 +248,10 @@
           <td>Refresh lands on Home; manager dashboard routes must be added here, not in a second router.</td>
         </tr>
         <tr>
-          <td><b>One report per day</b> (<code>reportForDate</code> returns first row)</td>
-          <td><code>app/src/db.ts</code></td>
-          <td>Diary load, autosave, Home</td>
-          <td>Two sites on one day silently overwrite/ignore each other. Cloud key must be <code>(siteId, date)</code>.</td>
+                     <td><b>One active report per site, date and shift</b> (<code>reportForDate</code> returns first row)</td>
+           <td><code>app/src/db.ts</code> → Dexie unique compound index; D1 partial unique index</td>
+           <td>Diary load, autosave, Home, sync</td>
+           <td>Two sites on one day silently overwrite/ignore each other. Key is <code>(siteId, date, shift)</code>, with <code>shift</code> defaulting to <code>day</code>; night paving crosses midnight.</td>
         </tr>
         <tr>
           <td><b>Site identity</b> (free-text <code>project</code> + <code>site</code>)</td>
@@ -255,22 +260,22 @@
           <td>Manager scope cannot be enforced; a typo creates a “new site” and hides reports.</td>
         </tr>
         <tr>
-          <td><b>PDF layout</b> (header, sections, photo grid, footer)</td>
-          <td><code>app/src/pdf/build.ts</code>, <code>app/src/pdf/pdfFonts.ts</code></td>
-          <td>Create PDF, Share/Save, planned archived PDF</td>
-          <td>Cloud copy and field copy differ; dispute evidence mismatch.</td>
+                     <td><b>PDF layout</b> (header, sections, photo grid, footer, hash stamp)</td>
+           <td><code>app/src/pdf/build.ts</code>, <code>app/src/pdf/pdfFonts.ts</code></td>
+           <td>Create PDF, Share/Save, archived copy, delay register</td>
+           <td>Two renderers differ and the dispute copy cannot be verified. One renderer (pdfmake); the footer carries the payload hash and revision.</td>
         </tr>
         <tr>
-          <td><b>Auth identity</b> (today: one demo code; no server)</td>
-          <td><code>app/src/components/ActivationGate.tsx</code>, <code>app/src/config.ts</code></td>
-          <td>Entire app behind the gate</td>
-          <td>Manager cannot see anyone else’s reports. The demo code is not a security boundary.</td>
+                     <td><b>Auth identity</b> (today: one demo code; no server). Target: enrolment link + passkey, never a password</td>
+           <td><code>app/src/components/ActivationGate.tsx</code>, <code>app/src/config.ts</code></td>
+           <td>Entire app behind the gate; <code>AUTH_MODE</code> decides demo or cloud</td>
+           <td>Manager cannot see anyone else’s reports, and the demo code is not a security boundary. <code>demo</code> must never reach a real report store.</td>
         </tr>
         <tr>
-          <td><b>HTTP API</b> (<code>/api/*</code>, cookie session, CSRF, error shape)</td>
-          <td>Planned Worker, see <code>docs/backend/schema-v2.sql</code></td>
-          <td>Sync client, manager dashboard, PDF/CSV export</td>
-          <td>Client retries create duplicates; 401/403 handling missing; no audit trail.</td>
+                     <td><b>HTTP API</b> (<code>/api/*</code>, cookie session, Origin checks, error envelope, request id)</td>
+           <td>Planned Worker, see <code>docs/backend/schema-v2.sql</code></td>
+           <td>Sync client, manager dashboard, PDF/CSV export</td>
+           <td>No CSRF token: writes rely on <code>Origin</code> and <code>Sec-Fetch-Site</code> plus a per-device credential for sync, or queued uploads replay into a 403. Client retries create duplicates; 401/403 handling missing; no audit trail.</td>
         </tr>
         <tr>
           <td><b>Service-worker cache</b> (precache manifest + stable lazy chunks)</td>
@@ -279,10 +284,22 @@
           <td>“Failed to fetch dynamically imported module”; old page paired with a removed chunk.</td>
         </tr>
         <tr>
-          <td><b>Device clock / report date</b> (local <code>todayISO()</code>)</td>
-          <td><code>app/src/db.ts</code>, planned org timezone</td>
-          <td>Route, report key, cloud date</td>
-          <td>A report filed after midnight lands on the wrong day; cloud rejects the date.</td>
+                     <td><b>Device clock / report date</b> (local <code>todayISO()</code>)</td>
+           <td><code>app/src/db.ts</code>, planned org timezone</td>
+           <td>Route, report key, cloud date</td>
+           <td>A report filed after midnight lands on the wrong day. The date is the business day the supervisor chose: the server validates it (not in the future; older than 14 days is a flagged late entry) and never derives it.</td>
+        </tr>
+        <tr>
+          <td><b>Name normalisation</b> (worker names, recorded-by)</td>
+          <td><code>packages/contracts/names.ts</code> (planned), <code>person_tokens</code></td>
+          <td>People registry, search, duplicate reconciliation</td>
+          <td>“Delroy” and “Delroy W.” become two people and the manager’s search misses reports. One normalisation function, token prefix index, no leading wildcards.</td>
+        </tr>
+        <tr>
+          <td><b>Deploy target</b> (one Worker, one config)</td>
+          <td><code>wrangler.jsonc</code> at the repository root</td>
+          <td>All deploy scripts, Workers Builds, docs</td>
+          <td>A second config once shipped to a duplicate Worker (<code>pavecon-site-diary</code>). Closed 30 Nov 2026: the duplicate is deleted and app scripts pass <code>--config ../wrangler.jsonc</code>.</td>
         </tr>
       </tbody>
     </table>
@@ -291,8 +308,8 @@
   <h2 id="risk">Bug-risk register</h2>
   <p class="note">
     Ranked by how likely the bug is and how much of the job it stops. “Guard” is what should exist in code or process.
-    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed in this pass and verified by CI run
-    <code>46502417242</code> (build + 35 e2e gates, CodeQL green).
+    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed and verified by CI run
+    <code>46507751013</code> at <code>7bb9c78</code> (build + 35 e2e gates, CodeQL <code>46507751133</code> green).
   </p>
   <div class="tablewrap">
     <table>
@@ -318,6 +335,34 @@
           <td><code>app/src/sync.ts</code> (10% random failure, no endpoint)</td>
           <td>Retries could create duplicate reports once a real API is wired</td>
           <td><code>client_report_id</code> unique in D1 + payload hash; reuse the existing backoff and <code>navigator.locks</code>.</td>
+        </tr>
+        <tr>
+          <td class="sev c">Critical</td>
+          <td>Edits after upload never re-queue</td>
+          <td><code>DiaryScreen.tsx</code>: upload starts at Create PDF; <code>syncState</code> only moves draft → saved</td>
+          <td>Supervisor corrects a report; the office keeps the old copy and nothing says so</td>
+          <td>Draft syncs continuously, explicit Submit creates an immutable revision, a correction is a new revision with a reason (P5, gate GI3).</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>Offline queue dies on an expired session</td>
+          <td>Queued upload replayed hours later with a stale cookie</td>
+          <td>Everything after that point fails silently and the queue is lost</td>
+          <td>Per-device credential for sync; <code>401</code> pauses the queue with a banner and resumes after sign-in — never drops it (GA9, GI7).</td>
+        </tr>
+        <tr>
+          <td class="sev h">High</td>
+          <td>A backup that cannot be restored</td>
+          <td>FTS5 virtual table in the schema; export skips it; no restore drill</td>
+          <td>Disaster recovery discovers the export is incomplete at the worst moment</td>
+          <td>No virtual tables anywhere; logical export to a separate R2 prefix plus a restore drill into a scratch database (GS1, GH1).</td>
+        </tr>
+        <tr>
+          <td class="sev m">Medium</td>
+          <td>A PDF nobody can verify</td>
+          <td>A device-generated PDF is client-made evidence</td>
+          <td>In a dispute the copy proves only what it claims</td>
+          <td>Payload hash and revision in the footer, stored per revision with a verify endpoint (GE1, GE2); server parity if GS3 passes.</td>
         </tr>
         <tr>
           <td class="sev h">High</td>
@@ -434,22 +479,22 @@
   </p>
   <div class="grid2">
     <div class="card">
-      <h3>Recommended v1: manager access code</h3>
+      <h3>v1: enrolment link, then code</h3>
       <ul>
-        <li>Office admin creates a manager with role <code>pm</code>/<code>executive</code> and scope <code>global</code>.</li>
-        <li>Server issues a short single-use code (8–10 chars, 24 h, hashed at rest, rate-limited, audited).</li>
-        <li>Manager opens <code>#/manager</code>, enters the code, gets an HttpOnly session cookie.</li>
-        <li>Code is single-use and device-bound after first use; lost code is reissued, never reused.</li>
-        <li>Same login supports supervisors later; the role/scope pair decides what is visible.</li>
+        <li>An admin issues an enrolment for a person: role <code>pm</code>/<code>executive</code>, scope <code>global</code>, sites.</li>
+        <li>The server shows a <b>128-bit link and QR</b> (WhatsApp-friendly) plus a <b>typed fallback</b> of 10+ unambiguous characters that only works with the person's identifier.</li>
+        <li>Stored only as keyed HMAC values, 24 h expiry, single use, device-bound on first redemption.</li>
+        <li>Manager opens <code>#/manager</code>, uses the link or types the code, gets a <code>__Host-</code> HttpOnly session cookie.</li>
+        <li>Redemption is atomic inside a Durable Object; every failure mode returns the same body and timing, and is audited.</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Then add, in this order</h3>
+      <h3>Then, and never a password</h3>
       <ul>
-        <li><b>Passkeys</b> (WebAuthn) for recurring managers: Face ID / Windows Hello, no password to forget, phishing-resistant. Enrol after the first code login.</li>
-        <li><b>Cloudflare Access / company SSO</b> for directors and office staff, behind <code>AUTH_MODE=hybrid</code>.</li>
-        <li><b>Email + password</b> only as a fallback, with PBKDF2-HMAC-SHA256 and TOTP where required.</li>
-        <li>Do not build all four in v1. The code login is the smallest thing that satisfies the ask and leaves room for the others.</li>
+        <li><b>Passkeys</b> (WebAuthn) are <em>offered</em> after the first successful login, dismissible, re-offered at most 3 times. Only on a custom domain and only after spike GS4 passes.</li>
+        <li><b>Cloudflare Access</b> protects the <b>admin console only</b>. The Worker reads identity from <code>ctx.access</code>; spike GS6 must confirm that works in front of a static-assets Worker.</li>
+        <li><b>No password, no reset flow, no TOTP.</b> Recovery is an admin-issued new link, or a second already-enrolled passkey.</li>
+        <li>Field devices get their own long-lived revocable credential; sync is not tied to a manager session.</li>
       </ul>
     </div>
   </div>
@@ -458,66 +503,112 @@
     <table>
       <thead><tr><th>Login method</th><th>Field friction</th><th>Security</th><th>Build cost</th><th>Use it for</th></tr></thead>
       <tbody>
-        <tr><td><b>Manager code</b> (server-verified)</td><td>Very low — 8 characters, no password</td><td>Good with single-use + expiry + rate limit + device binding; weaker than a passkey</td><td>Low–medium</td><td>PM / supervisor first login; the client’s requested flow</td></tr>
-        <tr><td><b>Passkeys / WebAuthn</b></td><td>Low after enrolment</td><td>Strong, phishing-resistant, no shared secret</td><td>Medium</td><td>Recurring managers and executives</td></tr>
-        <tr><td><b>Cloudflare Access / SSO</b></td><td>Medium — company identity required</td><td>Strong + MFA + central revocation</td><td>Low if the company already has an IdP</td><td>Office staff, directors, admin</td></tr>
-        <tr><td><b>Email + password</b></td><td>High — resets, lockouts, typing on site</td><td>Depends entirely on implementation</td><td>High (4–6 weeks to do safely)</td><td>Fallback only</td></tr>
+        <tr><td><b>Enrolment link + QR</b></td><td>Very low — open or scan; nothing to remember</td><td>Strong with 128-bit token + expiry + single use + device binding</td><td>Low–medium</td><td>Every first login; the client’s requested flow</td></tr>
+        <tr><td><b>Typed fallback code</b></td><td>Low — 10+ characters plus an identifier</td><td>Good; needs the same lockout and timing discipline</td><td>Included above</td><td>Phones that cannot open the link</td></tr>
+        <tr><td><b>Passkeys / WebAuthn</b></td><td>Low after enrolment</td><td>Strong, phishing-resistant, no shared secret</td><td>Medium</td><td>Recurring managers; step-up before exports</td></tr>
+        <tr><td><b>Cloudflare Access</b></td><td>Medium — company identity required</td><td>Strong + MFA + central revocation</td><td>Low if the company already has an IdP</td><td>Admin console only</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="callout">
     <p><b>Non-negotiable:</b> the manager dashboard reads from the server, not from the phone’s Dexie database.
-    “See all reports” means the Worker resolves the session to a user, resolves that user to a scope, and only then queries D1.
-    Hiding a button in React is not access control.</p>
+    “See all reports” means the Worker resolves the session to a user, resolves that user to a scope, and only then queries D1 (submit revisions only; drafts show as a content-free indicator).
+    Hiding a button in React is not access control. The client wants the code flow, so it stays first-class — a passkey is an upgrade, never a gate.</p>
   </div>
 
-  <h2 id="order">Build order (so each layer lands on a working base)</h2>
+  <h2 id="locked">Locked decisions (directive v3)</h2>
+  <p class="note">
+    These are settled. Where an older document says otherwise, this table and the directive are what implementation follows.
+  </p>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>Step</th><th>Ship</th><th>Must be true before the next step</th><th>Do not start yet</th></tr></thead>
+      <thead><tr><th>ID</th><th>Decision</th><th>Where it shows</th></tr></thead>
       <tbody>
-        <tr>
-          <td><b>0 · Stabilise</b></td>
-          <td>PDF chunk recovery, SW update check, cache headers, CI fixtures, green main</td>
-          <td>Full e2e green; a pre-deploy page can export; offline shows a clear message</td>
-          <td>Schema, auth, dashboard</td>
-        </tr>
-        <tr>
-          <td><b>1 · Identity + registry</b></td>
-          <td>Worker entry, Hono API, org/site/project registry, manager code login, sessions, scope resolver</td>
-          <td>A manager code logs in and an unauthorised site returns 403; audit row written</td>
-          <td>Field sync</td>
-        </tr>
-        <tr>
-          <td><b>2 · Upload path</b></td>
-          <td>Dexie v3 (<code>siteId</code>, <code>clientReportId</code>, revision), real sync endpoint, photo upload through Worker, idempotency</td>
-          <td>One report uploaded 5 times = one cloud row; photo retry is a no-op</td>
-          <td>Dashboard editing</td>
-        </tr>
-        <tr>
-          <td><b>3 · Manager read</b></td>
-          <td><code>#/manager</code>: overview, search by name/site/date, report detail, archived PDF/CSV</td>
-          <td>Every query is scoped server-side and audited; dashboard p95 under 300 ms at pilot data</td>
-          <td>Two-way sync, comments</td>
-        </tr>
-        <tr>
-          <td><b>4 · Two-way + hardening</b></td>
-          <td>Pull cursor, conflict sheet, passkeys/SSO, rate limits, backups, restore drill</td>
-          <td>Conflict choices work offline-first; restore drill documented</td>
-          <td>Payroll, GPS, client portal</td>
-        </tr>
+        <tr><td>L1</td><td>D1 is the system of record, with the rules enforced <b>inside the database</b>; schema stays portable so Postgres remains an option</td><td>D1 node, GD4 schema lint. Reopen only if a second real customer org commits within 6 months</td></tr>
+        <tr><td>L2</td><td><b>Login is code first.</b> A passkey is offered after the first login. No password, no reset flow, no TOTP</td><td>Login card, auth nodes, GA10</td></tr>
+        <tr><td>L3</td><td>Draft syncs continuously; <b>Submit creates an immutable revision</b>; a correction is a new revision linked to its base</td><td>Report status contract, reports node, GI3/GE1</td></tr>
+        <tr><td>L4</td><td>No field-level merge yet: a concurrent edit returns <code>409</code> and a whole-report chooser; both revisions are kept</td><td>Risk register, GI4</td></tr>
+        <tr><td>L5</td><td>One active report per <code>(org, site, date, shift)</code>; <code>shift</code> defaults to <code>day</code> and is in the key now</td><td>Contracts, D1 partial unique index</td></tr>
+        <tr><td>L6</td><td><b>One PDF renderer</b> (pdfmake). Browser Rendering / Browser Run is not used; GS3 decides server rendering</td><td>One PDF renderer node, GE3</td></tr>
+        <tr><td>L7</td><td>Rate limits and one-time redemption go through a <b>Durable Object</b>, not the rate-limit binding or D1 counters</td><td>Durable Object gate node, GA2/GA3</td></tr>
+        <tr><td>L8</td><td>No CSRF tokens: <code>Origin</code> + <code>Sec-Fetch-Site</code> checks, per-device credential for sync, and <code>401</code> pauses the queue</td><td>API client and session nodes, GA6/GA9</td></tr>
+        <tr><td>L9</td><td>No FTS5: a virtual table makes the database unexportable; names are normalised with a prefix index</td><td>Name search node, GS1</td></tr>
+        <tr><td>L10</td><td>npm workspaces: <code>apps/field</code>, <code>apps/api</code>, <code>packages/contracts</code>, with one typed client</td><td>Shared contracts node, P2/GF2, P3</td></tr>
+        <tr><td>L11</td><td>People registry with ids; a typed name creates an <i>unverified</i> person for office reconciliation</td><td>P7 registry, GR3</td></tr>
+        <tr><td>L12</td><td>The read model is rebuilt from the canonical payload, never hand-edited</td><td>Projection tables node, GR2</td></tr>
+        <tr><td>L13</td><td>New ids are UUIDv7; existing v4 ids stay valid</td><td>Contracts</td></tr>
+        <tr><td>L14</td><td>The manager sees submitted revisions only, plus a content-free “draft in progress” indicator</td><td>Dashboard, P8</td></tr>
+        <tr><td>L15</td><td>Photos are prepared on the device (full + thumbnail, location stripped) and content-addressed in R2; no server image work</td><td>Photo service, queue node, GI/GE</td></tr>
+        <tr><td>L16</td><td><b>Saving never depends on the network</b></td><td>Field PWA node, GI12</td></tr>
+        <tr><td>L17</td><td>One Worker, one deploy path, private repository</td><td>Deploy contract (closed 30 Nov), readiness table</td></tr>
+        <tr><td>L18</td><td>Admin console behind Cloudflare Access, identity read from the Worker context, unknown identities get <code>403</code> and are never auto-created</td><td>Access node, GS6</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <h2 id="order">Build order — phases and gates (directive v3)</h2>
+  <p class="note">
+    Each phase starts only when every gate in the previous phase has a PASS evidence file in
+    <code>docs/evidence/</code>. A gate with no evidence file is a failed gate. Spikes run first because each one can invalidate the layer above it.
+  </p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Phase</th><th>Ships</th><th>Gates</th><th>Exit condition</th></tr></thead>
+      <tbody>
+        <tr><td><b>P0 · Preflight</b></td><td>Answers to Q1–Q12, decision register, <code>docs/gates.json</code>, evidence dirs</td><td>GP0</td><td>Every question answered or defaulted and recorded</td></tr>
+        <tr><td><b>P1 · Spikes</b></td><td>Throwaway probes, then a verdict file per spike; no product code</td><td>GS1–GS9</td><td>Backup, routing, server PDF, passkeys, DO gate, Access, D1 enforcement, test harness, Dexie durability each have PASS or a recorded fallback</td></tr>
+        <tr><td><b>P2 · Foundation</b></td><td>Green main, one Worker/deploy path, workspaces (<code>apps/field</code>, <code>apps/api</code>, <code>packages/contracts</code>), SW <code>/api/</code> denylist, docs, gate runner</td><td>GF1–GF6</td><td>One config, root scripts, 35 e2e unchanged, map matching code</td></tr>
+        <tr><td><b>P3 · Contracts + schema</b></td><td>Payload/route schemas, upcasters, migrations, constraints, audit chain, route-policy wrapper</td><td>GD1–GD4</td><td>Every enforcement rule has a failing-then-passing test; schema lint passes</td></tr>
+        <tr><td><b>P4 · Identity</b></td><td>Enrolment links, Durable Object redemption, sessions, scope resolver, admin console behind Access</td><td>GA1–GA10</td><td>Identical responses for every failure mode; no token in browser storage; no password exists</td></tr>
+        <tr><td><b>P5 · Ingest + sync</b></td><td>Dexie v3 with snapshot, submit/revision model, outbox, error taxonomy, photos, diagnostics</td><td>GI1–GI12</td><td>Kill the app at any point: no loss, no duplicate; local-only still passes</td></tr>
+        <tr><td><b>P6 · Evidence + PDF</b></td><td>One renderer; hash-stamped PDF per revision; verify endpoint</td><td>GE1–GE4</td><td>Tampered payload fails verification; downloads audited</td></tr>
+        <tr><td><b>P7 · Registry + read model</b></td><td>People registry, name search, projection tables, delay register export</td><td>GR1–GR4</td><td>Rebuild from payloads equals live rows; delay totals reconcile</td></tr>
+        <tr><td><b>P8 · Manager dashboard</b></td><td><code>#/manager</code> in the one router: overview, search, detail, exports</td><td>GM1–GM7</td><td>Scoped through UI and API; deep links restore; no local-table import</td></tr>
+        <tr><td><b>P9 · Hardening</b></td><td>Backups + restore drill, alerts, synthetic check, retention, load test, privacy + legal gate</td><td>GH1–GH6</td><td><code>realData</code> still refused until the legal gate is signed off</td></tr>
+        <tr><td><b>P10 · Pilot</b></td><td>Registry load, <code>cloudSync</code> off, one site, one manager, two-week PDF comparison, kill switch</td><td>GX1–GX3</td><td>Kill switch keeps every local report; <code>npm run gates</code> green</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="ready">Readiness for implementation</h2>
+  <p class="note">
+    The directive's standing rules make P0 (preflight) and P1 (spikes) the first executable work. Everything below is what can stop that, in the order it bites.
+  </p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Blocking item</th><th>State on 30 Nov 2026</th><th>Blocks</th><th>Owner</th></tr></thead>
+      <tbody>
+        <tr><td><b>Bindings and secrets</b> (<code>DB</code>, <code>BLOBS</code>, <code>BACKUPS</code>, <code>JOBS</code>, <code>AUTH_GATE</code>, <code>CODE_PEPPER</code>, <code>AUDIT_KEY</code>, <code>ASSETS</code>)</td><td><b>Not provisioned.</b> <code>wrangler deploy --dry-run</code> reports “No bindings found”, so directive §13's “already provisioned” is wrong</td><td>P1 scratch resources, all of P3 and later</td><td>Owner + implementation</td></tr>
+        <tr><td><b>Cloudflare plan features</b></td><td>Unknown. Queues (JOBS) is a Workers Paid feature; R2, D1 and Durable Objects have usable free tiers</td><td>P2 binding wiring, P5 queue</td><td>Owner</td></tr>
+        <tr><td><b>Custom domain</b></td><td>Live on <code>site-diary.garfieldprocis.workers.dev</code> only</td><td>Passkeys (domain-bound) and Access policies; code login works without it</td><td>Owner</td></tr>
+        <tr><td><b>Repository visibility</b></td><td><b>Public.</b> Directive L17 requires private</td><td>P2 hygiene gate GF5</td><td>Owner</td></tr>
+        <tr><td><b>Q1, Q2, Q3, Q4, Q5, Q7</b></td><td>Unanswered; defaults apply if unanswered</td><td>P0 gate GP0 only — defaults keep work moving</td><td>Owner</td></tr>
+        <tr><td><b>Q6 legal controller / data agreement</b></td><td>Unanswered</td><td>Real worker data only (<code>realData</code> stays off, GH6)</td><td>Owner + client</td></tr>
+        <tr><td><b>Spike outcomes</b></td><td>Not run. GS3 (pdfmake in a Worker) and GS6 (<code>ctx.access</code> in front of a static-assets Worker) can each change a layer</td><td>P4 passkeys/Access, P6 PDF path</td><td>Implementation</td></tr>
+        <tr><td><b>Workspaces move (P2)</b></td><td>Not started; the 35 e2e tests must pass unchanged afterwards</td><td>P2 gate GF2</td><td>Implementation</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <p><b>Verdict:</b> ready to start P0 and P1 today — the questions, the gate book and the spikes need nothing but scratch resources.
+    P2 is half done already: <code>main</code> is green and the duplicate Worker config is gone (<code>7bb9c78</code>).
+    <b>Not</b> ready for P3 onward: no D1/R2/Queue/DO bindings exist, no custom domain, and the repository is still public.</p>
+    <p>Two calibration corrections to carry into the directive before the terminal AI runs it:
+    Q11's premise (“the contract table is blank”) is false — the table above has ten populated rows — and the map footer now follows <code>LICENSE</code> for ownership.
+    <code>slot</code> is already a column in <code>schema-v2.sql</code>; only the partial unique index needs swapping.</p>
   </div>
 
   <footer>
     <p>
       This file is a planning and debugging aid, not a deployment. It reflects the repository at
-      <code>fda45d2</code> plus the 30 Nov 2026 stabilisation edits. Cloud boxes are proposals from
-      <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>; verify platform limits at implementation time.
+      <code>7bb9c78</code> plus the 30 Nov 2026 stabilisation edits, and is calibrated to the
+      build directive v3 (supplied 30 Nov 2026). Where this page and the directive disagree, the directive wins.
+      Platform limits are tagged VERIFY in the directive and must be re-checked at implementation time.
     </p>
-    <p>Pave-Con Ltd — Site Diary · Owned by the client · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
+    <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="../LICENSE">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
   </footer>
 </main>
 
@@ -687,9 +778,9 @@
         planned: true, risk: 2, files: ["app/src/App.tsx", "app/src/lib/route.ts"], desc: "New route and screen. Overview cards, search by recorded-by/worker/site/date, report detail, PDF/CSV.",
         failure: "Rendering all reports client-side would leak scope and be slow; it must query the scoped API."
       }),
-      n("managerCode", "Manager code entry", "8–10 chars · single use", "client", 0, 3, {
-        planned: true, risk: 1, files: ["app/src/components/ActivationGate.tsx (pattern only)"], desc: "Replaces the demo gate on the manager route. Posts the code to the Worker; never compares it in the browser.",
-        failure: "A locally checked code is not a login. The server must verify, expire, rate-limit and audit it."
+      n("managerCode", "Enrolment link / code", "QR + 128-bit link · typed fallback", "client", 0, 3, {
+        planned: true, risk: 1, files: ["app/src/components/ActivationGate.tsx (pattern only)", "new apps/field/src/manager/CodeLogin.tsx"], desc: "An admin issues a link or QR (WhatsApp-friendly) plus a typed fallback that only works together with the person's identifier. The browser never compares anything; the Worker does.",
+        failure: "A locally checked code is not a login. The server must verify, expire, rate-limit, bind the device and audit it."
       }),
       n("demo", "Demo activation", "unchanged · local only", "client", 0, 0, {
         files: ["app/src/components/ActivationGate.tsx"], desc: "Stays as demoMode for the existing showcase; explicitly not production security.",
@@ -700,9 +791,9 @@
         planned: true, risk: 3, files: ["app/src/sync.ts"], desc: "Replaces the mock: batches saved reports with clientReportId, payload hash and base revision; retries with the existing backoff and locks.",
         failure: "Without a unique clientReportId, every retry can duplicate a report."
       }),
-      n("apiClient", "API client", "cookie + CSRF + request id", "client", 1, 1, {
-        planned: true, files: ["new app/src/lib/api.ts"], desc: "One fetch wrapper: credentials include, X-CSRF-Token on mutations, typed errors, 401 handling.",
-        failure: "Scattered fetch calls drift on auth and error shape; offline errors look like server errors."
+      n("apiClient", "API client", "typed · Origin checks · device credential", "client", 1, 1, {
+        planned: true, files: ["new packages/contracts/api.ts"], desc: "One typed client generated from the shared contracts package: cookie session for the dashboard, per-device credential for sync, request id, typed errors. A 401 pauses the queue instead of dropping it.",
+        failure: "Scattered fetch calls drift on auth and error shape; a 401 that drops the queue loses field data silently."
       }),
       n("authGuard", "Route guard", "convenience only", "client", 1, 2, {
         planned: true, risk: 1, files: ["app/src/lib/route.ts"], desc: "Shows the code/login screen for #/manager and hides admin links. The API still checks every request.",
@@ -712,89 +803,95 @@
         planned: true, files: ["new app/src/manager/*"], desc: "Fetches scoped report lists, detail and summary; URL carries filters. TanStack Query is a good fit if the dashboard grows.",
         failure: "Filters that only exist in React state make shared/bookmarked searches wrong; keyset pagination must come from the server."
       }),
-      n("pdfReuse", "PDF builder reuse", "archive + regenerate", "client", 1, 4, {
-        planned: true, files: ["app/src/pdf/build.ts"], desc: "The device uploads the PDF it already generated; the dashboard downloads the archived copy. On-demand regeneration reuses the same builder in a browser.",
-        failure: "Bundling pdfmake into the Worker is fragile; do not run the builder server-side without Browser Rendering."
+      n("pdfReuse", "One PDF renderer", "pdfmake · archived per revision", "client", 1, 4, {
+        planned: true, files: ["app/src/pdf/build.ts", "new apps/api/src/exports/pdf.ts"], desc: "The same pdfmake builder runs on the device for instant offline sharing and, if GS3 passes, in a queue consumer for the official archived copy. Stamped with payload hash and revision.",
+        failure: "Two layout engines means the dashboard copy differs from the field copy. If pdfmake fails in a Worker, move it to Containers — never add an HTML→PDF engine."
       }),
 
       n("router", "Worker API", "Hono · /api/v1", "api", 2, 0, {
-        planned: true, files: ["new worker/src/index.ts"], desc: "One Worker entry next to static assets. Hono routing, request id, error envelope, auth middleware, scope middleware.",
+        planned: true, files: ["new apps/api/src/index.ts"], desc: "One Worker entry next to static assets. Hono routing, request id, error envelope, auth middleware, scope middleware.",
         failure: "One giant handler becomes untestable; every route must share the scope resolver."
       }),
-      n("auth", "Auth service", "code · passkey · session", "api", 2, 1, {
-        planned: true, risk: 3, files: ["new worker/src/auth/*"], desc: "Verifies manager codes and passkeys, creates/rotates sessions, revokes on logout, rate-limits attempts, writes audit rows.",
-        failure: "Password/code comparison in the client, missing expiry, or storing raw codes are the classic breaks."
+      n("auth", "Auth service", "link · passkey · session", "api", 2, 1, {
+        planned: true, risk: 3, files: ["new apps/api/src/auth/*"], desc: "Redeems enrolment links through the Durable Object, verifies passkeys, creates and rotates sessions, revokes on logout and on role change, throttles failures and writes audit rows. No password path exists to harden.",
+        failure: "Comparing a code in the client, missing expiry, storing a raw code, or letting a used code be replayed are the classic breaks."
       }),
       n("scope", "Scope resolver", "one function, every route", "api", 2, 2, {
-        planned: true, risk: 3, files: ["new worker/src/auth/scope.ts"], desc: "Resolves user → role + scope → allowed org/project/site ids. Used by sync push, list, detail, photo, PDF and CSV.",
+        planned: true, risk: 3, files: ["new apps/api/src/auth/scope.ts"], desc: "Resolves user → role + scope → allowed org/project/site ids. Used by sync push, list, detail, photo, PDF and CSV.",
         failure: "Two scope implementations drift; one forgotten endpoint leaks another site."
       }),
-      n("reports", "Report service", "push · list · revisions", "api", 2, 3, {
-        planned: true, risk: 2, files: ["new worker/src/reports/*"], desc: "Validates the payload server-side, recomputes totals, writes report + revision + FTS + audit in one D1 batch.",
-        failure: "Trusting client totals or writing head and search index separately produces mismatched reports."
+      n("reports", "Report service", "submit · revision log · projections", "api", 2, 3, {
+        planned: true, risk: 2, files: ["new apps/api/src/reports/*"], desc: "One write function: validate against contracts, check the base revision, recompute derived fields, then write head, immutable revision, people links, projections, daily summary and audit in one atomic D1 batch.",
+        failure: "Trusting client totals, or writing the head and its revision separately, produces reports that disagree with their own evidence."
       }),
       n("photosvc", "Photo service", "Worker upload → R2", "api", 2, 4, {
-        planned: true, files: ["new worker/src/photos/*"], desc: "Streams the already-shrunk JPEG through the Worker, verifies sha256/size/type, writes a content-addressed R2 object and a blob row.",
+        planned: true, files: ["new apps/api/src/photos/*"], desc: "Streams the already-shrunk JPEG through the Worker, verifies sha256/size/type, writes a content-addressed R2 object and a blob row.",
         failure: "Presigned R2 URLs require the S3 API, not the Worker binding; skip presigning in v1."
       }),
       n("pdfsvc", "PDF / export service", "archive · CSV · signed URL", "api", 2, 5, {
-        planned: true, files: ["new worker/src/exports/*"], desc: "Stores the device-generated PDF per revision and streams archived exports. CSV is generated server-side from the filtered set.",
+        planned: true, files: ["new apps/api/src/exports/*"], desc: "Stores the device-generated PDF per revision and streams archived exports. CSV is generated server-side from the filtered set.",
         failure: "An export that bypasses the filter or is not audited leaks data."
       }),
       n("audit", "Audit service", "append-only", "api", 2, 6, {
-        planned: true, files: ["new worker/src/audit.ts"], desc: "Records login, failed login, view, export, edit, delete, role change and site change with actor, request id and timestamp.",
+        planned: true, files: ["new apps/api/src/audit.ts"], desc: "Records login, failed login, view, export, edit, delete, role change and site change with actor, request id and timestamp.",
         failure: "Logging tokens or passwords is a breach; editing audit rows destroys the evidence."
       }),
 
-      n("d1", "D1 (SQLite)", "reports · users · sites · audit", "store", 3, 0, {
-        planned: true, risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "Primary relational store with org tenancy, partial unique index for one active report per site/day, revisions and audit.",
-        failure: "10 GB per database, single-threaded writes, 2 MB rows; photos must stay in R2."
+      n("d1", "D1 (SQLite)", "system of record · rules in the database", "store", 3, 0, {
+        planned: true, risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "System of record. Enforcement lives in the database: composite (org_id, id) foreign keys, immutability triggers on revisions and audit, partial unique index on (org, site, date, shift), CHECK constraints. No virtual tables, so d1 export stays usable.",
+        failure: "No row-level security and no interactive transactions: tenancy must be carried by composite keys and every write must be one atomic batch. Reopen only if a second real customer org appears within 6 months."
       }),
-      n("fts", "FTS5 index", "name / site / notes search", "store", 3, 1, {
-        planned: true, files: ["docs/backend/schema-v2.sql"], desc: "Standalone FTS5 table written in the same batch as the report head; bm25 ranking for the manager search.",
-        failure: "D1 limits LIKE patterns to 50 bytes; do not substitute leading-wildcard LIKE."
+      n("search", "Name search", "normalised tokens · prefix index", "store", 3, 1, {
+        planned: true, files: ["new apps/api/src/search/*", "docs/backend/schema-v2.sql"], desc: "No FTS5: a database containing a virtual table cannot be exported, which breaks the backup plan. Names are normalised once in the contracts package, stored as tokens with a prefix index and searched without leading wildcards.",
+        failure: "Skip normalisation and “Delroy” and “Delroy W.” become two people; use a leading wildcard and D1 rejects the query."
       }),
       n("r2", "R2", "photos + archived PDFs", "store", 3, 2, {
         planned: true, files: ["docs/SCALABILITY_PLAN.md §8.5"], desc: "Object storage for compressed JPEGs and archived PDF artifacts; free egress.",
         failure: "Orphaned objects grow cost; a cleanup cron is required for failed uploads."
       }),
-      n("queue", "Queues + Cron", "thumbnails · email · cleanup", "store", 3, 3, {
-        planned: true, files: ["new worker/src/jobs/*"], desc: "Async work off the request path: thumbnails, invite email, retention, orphan cleanup and nightly summary reconciliation.",
-        failure: "Synchronous email or thumbnail work makes login/report saves time out."
+      n("queue", "Queues + Cron", "PDF render · reconcile · retention", "store", 3, 3, {
+        planned: true, files: ["new apps/api/src/jobs/*"], desc: "Work off the request path: official PDF rendering (only if GS3 passes), orphan cleanup, nightly projection reconciliation and retention. No server thumbnails — the device makes them.",
+        failure: "Rendering or emailing on the request path makes a submit time out on a weak connection."
       }),
-      n("rate", "Rate limiting", "login · sync · export", "store", 3, 4, {
-        planned: true, files: ["new worker/src/rate.ts"], desc: "Cloudflare rate-limit binding plus per-account failure counters in D1; outer WAF rule for /api/auth/*.",
-        failure: "In-memory counters reset per isolate and do not limit across locations."
+      n("gate", "Durable Object gate", "AUTH_GATE · redeem + throttle", "store", 3, 4, {
+        planned: true, risk: 2, files: ["new apps/api/src/do/gate.ts"], desc: "One object per identity family: atomic single-use redemption of enrolment links and a global failure budget. The rate-limit binding is per-colo and D1 counters would turn an attack into writes, so neither is used for login.",
+        failure: "Two isolates redeeming the same link at once is a correctness bug, not just a rate problem; a single-writer object is the only fix."
       }),
       n("idem", "Idempotency", "clientReportId · request keys", "store", 3, 5, {
         planned: true, files: ["docs/backend/schema-v2.sql"], desc: "Unique client report id and a 24 h idempotency table for non-sync writes.",
         failure: "A retried export or invite without a key duplicates side effects."
       }),
 
-      n("codes", "Manager codes", "hashed · expiring · audited", "identity", 4, 0, {
-        planned: true, risk: 2, files: ["new worker/src/auth/codes.ts"], desc: "Server-issued short codes bound to a user, org, role and scope. Stored as SHA-256 hashes, single use, device-bound after first use.",
-        failure: "Reusable or long-lived codes become shared passwords; no audit means no attribution."
+      n("codes", "Enrolment links", "HMAC + CODE_PEPPER · 24 h · one use", "identity", 4, 0, {
+        planned: true, risk: 2, files: ["new apps/api/src/auth/codes.ts"], desc: "128-bit token shown once as a link or QR plus a typed fallback bound to the person's identifier. Stored only as keyed HMAC values, 24 h expiry, single use, device-bound on first redemption, issued and revoked by an admin.",
+        failure: "Reusable or long-lived links become shared passwords; a raw code in a log is a permanent breach."
       }),
-      n("passkey", "Passkeys / WebAuthn", "Face ID · Windows Hello", "identity", 4, 1, {
-        planned: true, files: ["new worker/src/auth/passkeys.ts"], desc: "Optional strong factor for recurring managers, enrolled after the first code login. Verify with SimpleWebAuthn in the Worker.",
-        failure: "A user with no recovery path is locked out; plan a re-issue flow and keep one fallback."
+      n("passkey", "Passkeys / WebAuthn", "offered after first login", "identity", 4, 1, {
+        planned: true, files: ["new apps/api/src/auth/passkeys.ts"], desc: "Offered once after the first code login (dismissible), only on a custom domain, only after GS4 passes. Multiple passkeys per person, each revocable; recovery is an admin-issued link. There is no password to fall back on.",
+        failure: "Passkeys are bound to the domain, so workers.dev cannot host them; a passkey with no recovery path locks a manager out for good."
       }),
-      n("access", "Cloudflare Access", "company SSO / MFA", "identity", 4, 2, {
-        planned: true, files: ["new worker/src/auth/access.ts"], desc: "Optional identity-aware proxy for office staff. Worker validates the Access JWT and maps the email to an invited user.",
-        failure: "Auto-creating admins from unknown emails is an escalation path; unknown users get 403."
+      n("access", "Cloudflare Access", "admin console only", "identity", 4, 2, {
+        planned: true, files: ["new apps/api/src/auth/access.ts"], desc: "Protects the admin console and admin API. The Worker reads identity from the Access context (ctx.access) instead of validating a JWT itself; spike GS6 must confirm that works in front of a static-assets Worker. Unknown identities get 403, never auto-created.",
+        failure: "Trusting an identity header without verification, or auto-creating admins from unknown emails, is an escalation path."
       }),
 
-      n("email", "Email", "invites · resets", "ops", 5, 0, {
-        planned: true, files: ["new worker/src/email.ts"], desc: "One transactional provider for invite and reset links; generic responses whether or not an address exists.",
-        failure: "Login emails that fail silently leave users locked out; deliverability needs a verified domain."
+      n("contracts", "Shared contracts", "packages/contracts · Zod + upcasters", "api", 2, 7, {
+        planned: true, risk: 2, files: ["new packages/contracts/*"], desc: "One definition of the report payload (with payload_schema version), every route shape, the error envelope, id/date formats and every limit. Typed client is generated from it, so the app cannot call a route that does not exist.",
+        failure: "Without one schema the client, PDF and API drift, and the bug appears far from the edit."
       }),
-      n("logs", "Logs + Tail Workers", "errors · latency", "ops", 5, 1, {
-        planned: true, files: ["wrangler.jsonc"], desc: "Workers Logs for request errors, login failures, sync backlog and query duration; Tail Worker for durable shipping.",
-        failure: "No alerting means a sync outage is discovered by the client, not by you."
+
+      n("proj", "Projection tables", "hours · tonnage · delays", "store", 3, 6, {
+        planned: true, files: ["new apps/api/src/readmodel/*"], desc: "Equipment hours, material tonnage, delay events by cause and weather, headcount by trade. Rebuilt from the canonical payloads by one command; never hand-edited.",
+        failure: "Hand-maintained totals drift from the payload and the dashboard starts contradicting the PDF."
       }),
-      n("backup", "D1 Time Travel + R2 export", "restore drill", "ops", 5, 2, {
-        planned: true, files: ["docs/SCALABILITY_REVIEW.md"], desc: "Time Travel for point-in-time restore plus a weekly logical export; test the restore, do not just enable it.",
-        failure: "An untested backup is a hope, not a recovery plan."
+
+      n("logs", "Logs + client diagnostics", "errors · latency · beacon", "ops", 5, 1, {
+        planned: true, files: ["wrangler.jsonc"], desc: "Workers Logs plus alerts for error rate, login failures, sync backlog and audit-chain breaks. The app gains a sync diagnostics screen and a privacy-safe error beacon carrying the request id.",
+        failure: "No client telemetry means the client discovers the outage, not you; the target is a submitted report visible within 5 minutes while online."
+      }),
+      n("backup", "Logical export + Time Travel", "restore drill", "ops", 5, 2, {
+        planned: true, files: ["docs/runbooks/backup-restore.md"], desc: "Scheduled logical export to a separate R2 prefix plus Time Travel for point-in-time restore. Proven by a restore drill into a scratch database (GS1, GH1), not just enabled.",
+        failure: "D1 export drops triggers and views, so restore fidelity must be tested; an untested backup is a hope."
       })
     ],
     edges: [
@@ -803,53 +900,55 @@
       ["pdfReuse", "apiClient"], ["apiClient", "router"], ["authGuard", "manager"],
       ["router", "auth"], ["router", "scope"], ["router", "reports"],
       ["router", "photosvc"], ["router", "pdfsvc"], ["router", "audit"],
-      ["auth", "codes"], ["auth", "passkey"], ["auth", "access"], ["auth", "rate"],
-      ["auth", "d1"], ["auth", "email"], ["scope", "d1"], ["reports", "d1"],
-      ["reports", "fts"], ["reports", "idem"], ["reports", "queue"],
+      ["auth", "codes"], ["auth", "passkey"], ["auth", "access"], ["auth", "gate"],
+      ["auth", "d1"], ["auth", "contracts"], ["scope", "d1"], ["reports", "d1"],
+      ["reports", "search"], ["reports", "idem"], ["reports", "queue"],
+      ["reports", "contracts"], ["reports", "proj"], ["apiClient", "contracts"],
+      ["dash", "contracts"], ["search", "contracts"],
       ["photosvc", "r2"], ["photosvc", "idem"], ["pdfsvc", "r2"], ["pdfsvc", "d1"],
       ["audit", "d1"], ["audit", "logs"], ["codes", "d1"], ["passkey", "d1"],
-      ["access", "d1"], ["rate", "d1"], ["queue", "email"], ["d1", "backup"],
+      ["access", "d1"], ["gate", "d1"], ["d1", "backup"],
       ["r2", "backup"], ["managerCode", "codes"], ["manager", "authGuard"]
     ],
-    riskEdges: [["managerCode", "apiClient"], ["syncClient", "apiClient"], ["auth", "codes"], ["scope", "d1"], ["reports", "idem"]]
+    riskEdges: [["managerCode", "apiClient"], ["syncClient", "apiClient"], ["auth", "codes"], ["scope", "d1"], ["reports", "idem"], ["gate", "d1"], ["reports", "contracts"]]
   };
 
   const LOGIN = {
     title: "Manager login flow",
-    note: "The same path serves a PM, director or supervisor. The role/scope stored with the code decides what the dashboard can read after the session exists.",
+    note: "Code first, passkey offered, no password anywhere. The same path serves a PM, director or supervisor; the role/scope stored with the enrolment decides what the dashboard can read once the session exists. The admin console is separate and sits behind Access.",
     cols: ["client", "client", "api", "store", "api", "client", "client"],
     nodes: [
       n("manager", "Manager opens app", "#/manager", "client", 0, 1, {
         risk: 0, desc: "The manager route is reachable from the home screen. No report data is fetched before a session exists.",
         failure: "If the route renders the dashboard shell before auth, it can show stale cached data."
       }),
-      n("code", "Enters the code", "8–10 characters", "client", 1, 0, {
-        risk: 1, files: ["new app/src/manager/CodeLogin.tsx"], desc: "One input, paste-friendly, large touch targets, no account picker. The code is sent once over HTTPS.",
-        failure: "Autocomplete or caps-lock mistakes; no clear “code expired” message."
+      n("code", "Opens link or types code", "QR + 128-bit link · typed fallback", "client", 1, 0, {
+        risk: 1, files: ["new apps/field/src/manager/CodeLogin.tsx"], desc: "Opens the enrolment link or scans the QR; otherwise one paste-friendly input plus the person's identifier. Large touch targets, no account picker. Sent once over HTTPS.",
+        failure: "A short code alone is guessable, so the typed fallback only works with its identifier; every failure must look identical."
       }),
       n("passkey", "Or uses a passkey", "Face ID / Hello", "client", 1, 2, {
         planned: true, desc: "After the first code login the manager can enrol a passkey; later logins skip typing.",
         failure: "A lost device needs a re-issue path; do not make passkeys the only way in during v1."
       }),
       n("api", "POST /auth/code", "HTTPS · rate limited", "api", 2, 0, {
-        risk: 2, files: ["new worker/src/routes/auth.ts"], desc: "Accepts the code, applies IP + code-family rate limits, and never reveals whether the code or the user exists.",
+        risk: 2, files: ["new apps/api/src/routes/auth.ts"], desc: "Accepts the code, applies IP + code-family rate limits, and never reveals whether the code or the user exists.",
         failure: "Unlimited attempts turn a short code into a brute-force target."
       }),
-      n("ratelimit", "Rate limit check", "IP + account", "api", 2, 2, {
-        risk: 1, desc: "Cloudflare binding plus a D1 failure counter. Lock after repeated failures, with an audit entry.",
-        failure: "Per-isolate counters do not survive a cold start."
+      n("ratelimit", "Durable Object gate", "AUTH_GATE", "api", 2, 2, {
+        risk: 3, desc: "A single writer per identity family: atomic redemption plus a global failure budget and lock, all audited. Replaces both the rate-limit binding and the D1 counters.",
+        failure: "Two isolates redeeming one link at once is a correctness bug; per-colo counters reset and cannot bound a global attack."
       }),
-      n("lookup", "Hashed lookup", "login_codes", "store", 3, 0, {
-        risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "SHA-256(code) lookup, check expiry, used_at, max_uses and device binding. Mark used in the same transaction.",
-        failure: "A race between two submissions can consume one code twice if the update is not conditional."
+      n("lookup", "Keyed HMAC lookup", "login_codes", "store", 3, 0, {
+        risk: 2, files: ["docs/backend/schema-v2.sql"], desc: "HMAC(token, CODE_PEPPER) lookup, then check expiry, use, revocation, disabled state and device binding. Consumed by a conditional write inside the gate, never read-then-write.",
+        failure: "A race between two submissions consumes one link twice if the update is not conditional; wrong, expired, used and revoked must return the same response."
       }),
       n("d1", "D1", "users · codes · sessions", "store", 3, 2, {
         risk: 2, desc: "The only source of truth for identity. Codes are hashes; raw codes exist only in the office hand-off.",
         failure: "D1 unavailable means no new logins; existing local reports remain readable."
       }),
-      n("session", "Session issued", "HttpOnly · Secure · SameSite=Lax", "api", 4, 1, {
-        risk: 2, desc: "32 random bytes, only the hash stored. Cookie + CSRF token; role/scope resolved into the session context.",
-        failure: "Storing the token in localStorage exposes it to XSS; a missing CSRF check enables cross-site writes."
+      n("session", "Session issued", "__Host- cookie · no CSRF token", "api", 4, 1, {
+        risk: 2, desc: "32 random bytes, only the hash stored. __Host-sd_session: HttpOnly, Secure, SameSite=Lax; 14 days idle / 90 absolute for managers. No CSRF token — writes are checked with Origin and Sec-Fetch-Site; sync uses a per-device credential.",
+        failure: "A queued offline upload replayed hours later carries a stale session; a 401 must pause the queue, never drop it."
       }),
       n("scope", "Scope resolver", "global / project / site / own", "api", 4, 3, {
         risk: 3, desc: "One function maps the session to allowed org/project/site ids. The manager default is global; a supervisor is site-scoped.",
@@ -863,9 +962,9 @@
         risk: 1, desc: "Reuses the form’s read-only sections. Opens the full report and its photos.",
         failure: "A second renderer drifts from the field form and the PDF."
       }),
-      n("pdf", "Download PDF / CSV", "archived + audited", "client", 6, 2, {
-        risk: 1, desc: "Downloads the archived PDF for that revision, or a server-generated CSV of the current filter. Both are audited.",
-        failure: "Exporting before the archive job runs forces regeneration and can produce a different layout."
+      n("pdf", "Download PDF / CSV", "archived · hash stamped · audited", "client", 6, 2, {
+        risk: 1, desc: "Downloads the PDF archived against that revision, or a server-generated CSV of the current filter. The footer carries payload hash and revision; a verify endpoint returns both. Every download is audited.",
+        failure: "A client-made PDF proves only what it claims; without the hash stamp a dispute copy cannot be checked."
       }),
       n("audit", "Audit log", "login · view · export", "store", 3, 4, {
         risk: 1, files: ["docs/backend/schema-v2.sql"], desc: "Every login, failed attempt, view and export writes an immutable row with actor, request id and time.",
