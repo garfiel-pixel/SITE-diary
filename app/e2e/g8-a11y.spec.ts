@@ -12,7 +12,29 @@ import {
 
 type Page = import("@playwright/test").Page;
 
+async function settle(page: Page) {
+  /* Theme switches animate surface/text colors. Axe could sample an
+     intermediate grey and report a contrast failure that never exists in
+     either final theme. Finish transitions before every scan. */
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      try {
+        animation.finish();
+      } catch {
+        /* infinite animations cannot finish; leave them alone */
+      }
+    }
+  });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
+}
+
 async function scan(page: Page, label: string) {
+  await settle(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

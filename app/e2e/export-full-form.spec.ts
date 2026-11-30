@@ -54,19 +54,23 @@ test.describe("Full form → PDF export", () => {
 
     // 4. Equipment — add a catalogue machine, step its hours, undo a removal.
     await openSection(page, "sec-equipment");
-    const machineCount = await page.locator("#sec-equipment [role='slider']").count();
+    const equipmentSliders = page.locator("#sec-equipment [role='slider']");
+    // The copied report arrives through a Dexie live query. Counting before
+    // that first row renders reads 0 and makes the later assertion flaky.
+    await expect(equipmentSliders.first()).toBeVisible();
+    const machineCount = await equipmentSliders.count();
     await page
       .locator('#sec-equipment button[aria-label^="Add "]')
       .first()
       .click();
-    await expect(page.locator("#sec-equipment [role='slider']")).toHaveCount(machineCount + 1);
-    const firstMachine = page.locator("#sec-equipment [role='slider']").first();
+    await expect(equipmentSliders).toHaveCount(machineCount + 1);
+    const firstMachine = equipmentSliders.first();
     await firstMachine.focus();
     await page.keyboard.press("ArrowRight");
     const firstName = (await firstMachine.getAttribute("aria-label"))!.replace(" hours", "");
     await page.getByRole("button", { name: `Remove ${firstName}`, exact: true }).click();
     await page.getByTestId("undo-snackbar").getByRole("button", { name: "Undo last change" }).click();
-    await expect(page.locator("#sec-equipment [role='slider']")).toHaveCount(machineCount + 1);
+    await expect(equipmentSliders).toHaveCount(machineCount + 1);
 
     // 5. Materials — add a delivery, open the numpad, pick 5, confirm.
     await openSection(page, "sec-materials");
