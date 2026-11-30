@@ -27,7 +27,9 @@ npm run preview      # http://localhost:4173
 ## Cloudflare Workers
 
 The app deploys as a static-assets Worker; it does not need a server-side API.
-`wrangler.jsonc` publishes `dist/` and falls back to `index.html` for app routes.
+The single config is `../wrangler.jsonc` at the repository root: it publishes
+`app/dist/` and falls back to `index.html` for app routes. Do not add a second
+`app/wrangler.jsonc` — it once pointed deployments at a duplicate Worker.
 
 For a local Workers preview or direct deployment, from `app/` run:
 
@@ -39,9 +41,10 @@ npm run deploy:worker
 
 Authenticate Wrangler first with `npx wrangler login`. To connect the repository
 in Cloudflare Workers Builds, set the root directory to `app`, the build command
-to `npm run build`, and the deploy command to `npx wrangler deploy`. Use Node.js 22
-for the build environment. The project name is `pavecon-site-diary`; configure a
-custom domain in the Cloudflare dashboard after the first successful deployment.
+to `npm run build`, and the deploy command to
+`npx wrangler deploy --config ../wrangler.jsonc`. Use Node.js 22 for the build
+environment. The Worker is `site-diary`; configure a custom domain in the
+Cloudflare dashboard after the first successful deployment.
 
 Demo activation code: **`PAVECON-DEMO`**. It is only printed on the gate in dev or
 when the URL has `?demo`; the production build never shows it by default.
