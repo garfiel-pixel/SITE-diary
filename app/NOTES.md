@@ -20,6 +20,9 @@ merge are the next cloud phases.
   (`app/e2e/g26-cloud.spec.ts`, 3 tests, API mocked with `page.route`, axe light/dark, 56 px targets, static checks);
   CI shard `cloud` (eleventh). `SheetWrap` now focuses and traps Tab in `useLayoutEffect` (fixes the G23 focus race).
 - **Worker follow-up:** exception `href`s use `#/register/item/<itemId>/<locationId>` (matches the app router).
+- **Deployed 23 Dec 2026:** version `bb5378e9` (Worker 92.02 KiB / 19.54 KiB gzip, 25 assets) after CI run `51431302535`
+  (15/15 jobs) on `b379703`; live checks passed with the database left clean (`orgs: 0`). Evidence:
+  `docs/evidence/G26.md`.
 
 - **Deployment:** `https://site-diary.garfieldprocis.workers.dev` — one Worker (`site-diary`, `worker/src/index.ts`)
   with the existing PWA as static assets. `assets.run_worker_first: ["/api/*"]` sends only `/api/*` to the Worker;
