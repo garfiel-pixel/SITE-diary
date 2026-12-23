@@ -1,5 +1,50 @@
 # NOTES — assumptions, verification and scope
 
+## Dashboard and order list — implemented 23 Dec 2026 (R3, gate G21)
+
+The stock register now has a one-screen dashboard and a copyable order list:
+
+- **Selectors (`src/register/selectors.ts`):** the only place stock sentences and dashboard
+  maths live. Pure functions with explicit `.ts` imports so `node --test` can load them directly
+  (same module the future assistant will call). `describeStock` returns the exact out / low /
+  variance / ok strings and the order quantity (`targetQty − onHand`); `buildOrderList` groups
+  low/out real items by location; `summarizeDiaries` counts today's diaries and drafts;
+  `buildDashboard` assembles cards, `okLocations`, order list, diary summary, 30-day variance
+  KPI, last count and the one-paragraph briefing.
+- **Sample stock:** sample items are shown as cards badged SAMPLE (sorted after real cards at
+  the same tone) so a fresh phone is not blank, but they are left out of the order list (with
+  the explicit sentence “Nothing to order — sample stock is left out of the order list.” when
+  they are the only low rows), out of `okLocations` and out of `totals`. Count stock falls back
+  to the first active location (sample included) when no real location exists yet.
+- **Variance windows:** a count variance surfaces on the card when `now − postedAt ≤ 14 days`
+  (`VARIANCE_WINDOW_MS`), and in the 30-day KPI when `≤ 30 days` (`VARIANCE_KPI_MS`). Both are
+  measured by `postedAt`, not the physical count date, and the sentence prints the physical
+  date (`count on 21 Dec found 2 tonnes short (wastage).`). The latest `postedAt` per
+  item + location wins.
+- **Overview screen (`src/dashboard/Overview.tsx`, `#/overview`):** reached from the Home
+  “Overview” button (shown when `features.dashboard`). Live `useLiveQuery` over the register
+  tables and reports; every snippet updates without a reload. Ranked list of one bordered
+  surface (no card grid), one accent primary button (Copy order list; share falls back to copy
+  when `navigator.share` is absent), status shown as text + icon + colour, inline styles with
+  existing tokens only, no motion. Sections: attention cards (tap → item detail), all-stocked
+  rows, sample note, order list (`<pre>`), diary summary with New diary / Log stock / Count
+  stock quick actions, 30-day variance KPI with link to the variance report, last count.
+- **Routing/config:** `overview` screen and `openOverview()` in `lib/route.ts`; title
+  “Overview — Pave-Con”; `features.dashboard` is now `true`; Variance report back label is
+  “← Back” because both Register and Overview open it. `features.assistant` is still `"off"`.
+- **Not in R3:** diary ↔ register link (R4, G22); handover and recovery (R5, G25); assistant
+  (A1/A2).
+- **Tests:** `scripts/selectors.test.ts` adds four G21 tests (exact snippet strings and order
+  quantities; order list text and no-target variants; 14-day window by `postedAt` with physical
+  date printed and 30-day KPI; empty states and diary summary). `e2e/g21-dashboard.spec.ts` adds
+  three Playwright tests (snippets, live update, order list copy/share, 14-day/30-day windows,
+  out state; empty and offline states; unit run, anti-slop static checks, axe light/dark,
+  56 px targets, CLS 0, one accent button). CI adds a sixth e2e shard `dashboard`;
+  `verify.mjs` `gateOrder` includes G21.
+
+**Verified 23 Dec 2026:** G21 (3 Playwright tests + 14 unit tests) passes; full `npm run verify`
+exits 0 with G0–G21 PASS; see `docs/evidence/G21.md`.
+
 ## Movements, count and variance — implemented 23 Dec 2026 (R2, gate G20)
 
 The register can now record stock and reconcile it with a physical count:

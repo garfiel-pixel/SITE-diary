@@ -1,5 +1,5 @@
 /* Register display helpers. Quantities use tabular numerals in the UI. */
-import { isoToDate } from "../lib/format";
+import { isoToDate } from "../lib/format.ts";
 
 const shortFmt = new Intl.DateTimeFormat("en-JM", {
   day: "numeric",

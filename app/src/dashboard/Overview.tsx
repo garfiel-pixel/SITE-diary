@@ -1,0 +1,471 @@
+/* Overview — the field dashboard. One ranked "Needs attention" list, the
+   order list with copy/share, today's diaries and the 30-day variance line.
+   Every sentence and number comes from register/selectors.ts; this component
+   never computes stock arithmetic or formats its own stock wording. */
+import { useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, todayISO, type Report } from "../db";
+import type {
+  StockBalance,
+  StockCount,
+  StockItem,
+  StockLevel,
+  StockLocation,
+  StockMovement,
+} from "../register/types";
+import {
+  buildDashboard,
+  type SnippetTone,
+} from "../register/selectors";
+import {
+  goHome,
+  openRegister,
+  openRegisterItem,
+  openReport,
+  openVarianceReport,
+} from "../lib/route";
+import { fmtFull } from "../lib/format";
+import { fmtShortDate, fmtSigned } from "../register/format";
+import { Icon } from "../icons";
+import { CountSheet } from "../register/CountSheet";
+import { NewReportSheet } from "../diary/NewReportSheet";
+
+interface OverviewData {
+  items: StockItem[];
+  locations: StockLocation[];
+  levels: StockLevel[];
+  balances: StockBalance[];
+  movements: StockMovement[];
+  counts: StockCount[];
+  reports: Report[];
+}
+
+function TonePill({ tone }: { tone: SnippetTone }) {
+  const label =
+    tone === "out"
+      ? "Out"
+      : tone === "low"
+        ? "Low"
+        : tone === "variance"
+          ? "Variance"
+          : "OK";
+  const background =
+    tone === "out"
+      ? "var(--band)"
+      : tone === "low"
+        ? "var(--accent)"
+        : "var(--field)";
+  const color =
+    tone === "out"
+      ? "var(--on-band)"
+      : tone === "low"
+        ? "var(--on-accent)"
+        : "var(--text)";
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
+      data-testid="overview-tone"
+      data-tone={tone}
+      style={{
+        background,
+        color,
+        border:
+          tone === "out" || tone === "low"
+            ? "1px solid transparent"
+            : "1px solid var(--rule)",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Icon name={tone === "ok" ? "check" : "warning"} size={14} />
+      {label}
+    </span>
+  );
+}
+
+const SURFACE = {
+  border: "1px solid var(--rule)",
+  borderRadius: 12,
+  background: "var(--surface)",
+} as const;
+
+export function Overview() {
+  const data = useLiveQuery<OverviewData | undefined>(async () => {
+    const [items, locations, levels, balances, movements, counts, reports] =
+      await Promise.all([
+        db.stockItems.toArray(),
+        db.stockLocations.toArray(),
+        db.stockLevels.toArray(),
+        db.stockBalances.toArray(),
+        db.stockMovements.toArray(),
+        db.stockCounts.toArray(),
+        db.reports.toArray(),
+      ]);
+    return { items, locations, levels, balances, movements, counts, reports };
+  }, []);
+
+  const [copied, setCopied] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const [countOpen, setCountOpen] = useState(false);
+
+  const today = todayISO();
+  const snap = useMemo(
+    () =>
+      data
+        ? buildDashboard({
+            items: data.items,
+            locations: data.locations,
+            levels: data.levels,
+            balances: data.balances,
+            movements: data.movements,
+            counts: data.counts,
+            reports: data.reports,
+            today,
+            now: Date.now(),
+          })
+        : null,
+    [data, today]
+  );
+
+  // Count the first real location; on a fresh sample-only phone fall back to
+  // the sample location so the quick action still opens the count sheet.
+  const countLocation = useMemo(() => {
+    const active = (data?.locations ?? [])
+      .filter((l) => l.active)
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return active.find((l) => !l.isSample) ?? active[0];
+  }, [data]);
+
+  const copyOrder = async () => {
+    if (!snap) return;
+    try {
+      await navigator.clipboard.writeText(snap.orderList.text);
+    } catch {
+      /* clipboard unavailable; the text is still on screen to select */
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const shareOrder = async () => {
+    if (!snap) return;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Order list", text: snap.orderList.text });
+      } catch {
+        /* the user dismissed the share sheet */
+      }
+      return;
+    }
+    await copyOrder();
+  };
+
+  return (
+    <section
+      aria-labelledby="overview-heading"
+      className="max-w-3xl mx-auto"
+      style={{ padding: "12px 12px 80px", color: "var(--ink)" }}
+    >
+      <div className="flex items-center gap-3 mb-1">
+        <button
+          type="button"
+          className="chip shrink-0"
+          data-testid="overview-back"
+          onClick={goHome}
+        >
+          ← Home
+        </button>
+        <h2
+          id="overview-heading"
+          tabIndex={-1}
+          data-screen-heading
+          className="font-display text-2xl"
+          style={{ color: "var(--ink)" }}
+        >
+          Overview
+        </h2>
+      </div>
+      <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+        {fmtFull(today)}
+      </p>
+
+      {snap === null ? (
+        <p role="status" className="text-sm" style={{ color: "var(--muted)" }}>
+          Loading overview…
+        </p>
+      ) : (
+        <>
+          <h3 className="font-display text-xl mb-2">Needs attention</h3>
+          {snap.cards.length === 0 && snap.okLocations.length === 0 ? (
+            <div data-testid="overview-empty" className="p-4 mb-4" style={SURFACE}>
+              <p className="font-semibold mb-1">
+                No stock tracked yet — add cement at Site X.
+              </p>
+              <p className="text-sm" style={{ color: "var(--muted)" }}>
+                Open the stock register to add a location and your first item.
+              </p>
+              <button
+                type="button"
+                className="chip mt-3"
+                data-testid="overview-empty-register"
+                onClick={openRegister}
+              >
+                Open stock register
+              </button>
+            </div>
+          ) : (
+            <div className="mb-4" style={{ ...SURFACE, overflow: "hidden" }}>
+              {snap.cards.length === 0 ? (
+                <div
+                  data-testid="overview-all-stocked"
+                  style={{ padding: "12px 14px", borderBottom: "1px solid var(--rule)" }}
+                >
+                  <p className="font-semibold">
+                    All stocked. No item is at or below its reorder level.
+                  </p>
+                  <p
+                    className="text-xs mt-1 tabular-nums"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    {snap.totals.locations}{" "}
+                    {snap.totals.locations === 1 ? "location" : "locations"} ·{" "}
+                    {snap.totals.items}{" "}
+                    {snap.totals.items === 1 ? "item" : "items"} tracked
+                  </p>
+                </div>
+              ) : (
+                <div
+                  role="region"
+                  aria-label="Needs attention"
+                  data-testid="overview-attention"
+                >
+                  {snap.cards.map((c) => (
+                    <button
+                      key={`${c.itemId}:${c.locationId}`}
+                      type="button"
+                      className="w-full text-left"
+                      style={{
+                        display: "block",
+                        minHeight: 56,
+                        padding: "12px 14px",
+                        border: 0,
+                        borderBottom: "1px solid var(--rule)",
+                        background: "transparent",
+                        color: "var(--text)",
+                      }}
+                      data-testid={`overview-card-${c.itemId}-${c.locationId}`}
+                      data-tone={c.tone}
+                      onClick={() => openRegisterItem(c.itemId, c.locationId)}
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span
+                          className="text-base leading-snug min-w-0"
+                          style={{ color: "var(--ink)" }}
+                        >
+                          {c.sentence}
+                        </span>
+                        <span className="shrink-0 pt-0.5 flex items-center gap-1">
+                          {c.sample && (
+                            <span
+                              className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                              data-testid="overview-sample-badge"
+                              style={{
+                                background: "var(--accent)",
+                                color: "var(--on-accent)",
+                              }}
+                            >
+                              Sample
+                            </span>
+                          )}
+                          <TonePill tone={c.tone} />
+                        </span>
+                      </span>
+                      <span
+                        className="text-xs mt-1 block tabular-nums"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        {c.meta}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {snap.okLocations.map((o, i) => (
+                <div
+                  key={o.locationId}
+                  data-testid={`overview-ok-${o.locationId}`}
+                  className="flex items-start gap-2"
+                  style={{
+                    padding: "12px 14px",
+                    borderTop:
+                      snap.cards.length === 0 && i === 0
+                        ? "none"
+                        : "1px solid var(--rule)",
+                  }}
+                >
+                  <span className="shrink-0 pt-0.5">
+                    <TonePill tone="ok" />
+                  </span>
+                  <p className="text-sm min-w-0">{o.sentence}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {snap.cards.some((c) => c.sample) && (
+            <p
+              className="text-xs mb-4"
+              data-testid="overview-sample-note"
+              style={{ color: "var(--muted)" }}
+            >
+              Sample stock is badged SAMPLE and left out of the order list.
+            </p>
+          )}
+
+          <h3 className="font-display text-xl mb-2">Order list</h3>
+          <pre
+            data-testid="overview-order-text"
+            className="p-3 mb-3 text-sm"
+            style={{
+              ...SURFACE,
+              margin: 0,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+              fontFamily: "inherit",
+              color: "var(--text)",
+            }}
+          >
+            {snap.orderList.text}
+          </pre>
+          <div className="flex gap-2 flex-wrap mb-2">
+            <button
+              type="button"
+              className="chip justify-center"
+              style={{
+                minHeight: 56,
+                background: "var(--accent)",
+                color: "var(--on-accent)",
+                borderColor: "transparent",
+              }}
+              data-testid="overview-copy-order"
+              onClick={() => void copyOrder()}
+            >
+              {copied ? "Copied" : "Copy order list"}
+            </button>
+            <button
+              type="button"
+              className="chip justify-center"
+              style={{ minHeight: 56 }}
+              data-testid="overview-share-order"
+              onClick={() => void shareOrder()}
+            >
+              <Icon name="share" size={16} /> Share
+            </button>
+          </div>
+          <p className="text-xs mb-4" style={{ color: "var(--muted)" }}>
+            Copy to WhatsApp or a supplier message. The app never places an order
+            by itself.
+          </p>
+
+          <h3 className="font-display text-xl mb-2">Today</h3>
+          <div
+            data-testid="overview-today"
+            className="p-3 mb-3"
+            style={SURFACE}
+          >
+            <p className="font-semibold">{snap.diaries.sentence}</p>
+            <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+              {snap.diaries.meta}
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap mb-4">
+            <button
+              type="button"
+              className="chip"
+              data-testid="overview-new-diary"
+              onClick={() => setNewOpen(true)}
+            >
+              New diary
+            </button>
+            <button
+              type="button"
+              className="chip"
+              data-testid="overview-log-stock"
+              onClick={openRegister}
+            >
+              Log stock
+            </button>
+            <button
+              type="button"
+              className="chip"
+              data-testid="overview-count-stock"
+              onClick={() => {
+                if (countLocation) setCountOpen(true);
+                else openRegister();
+              }}
+            >
+              Count stock
+            </button>
+            <button
+              type="button"
+              className="chip"
+              data-testid="overview-variance"
+              onClick={openVarianceReport}
+            >
+              Variance report
+            </button>
+          </div>
+
+          <h3 className="font-display text-xl mb-2">Variance · 30 days</h3>
+          <div
+            data-testid="overview-variance-kpi"
+            className="p-3"
+            style={SURFACE}
+          >
+            <p className="font-semibold tabular-nums">
+              {snap.variance30.rows === 0
+                ? "No count variance posted."
+                : `${fmtSigned(snap.variance30.total)} ${snap.variance30.unit ?? ""}`.trim()}
+            </p>
+            <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+              {snap.variance30.rows === 0
+                ? "Posted counts from the last 30 days."
+                : `${snap.variance30.counts} posted ${
+                    snap.variance30.counts === 1 ? "count" : "counts"
+                  } · ${
+                    snap.variance30.reasons.map((r) => r.toLowerCase()).join(", ") ||
+                    "no reason recorded"
+                  }`}
+            </p>
+            {snap.lastCount && (
+              <p
+                className="text-xs mt-1 tabular-nums"
+                data-testid="overview-last-count"
+                style={{ color: "var(--muted)" }}
+              >
+                Last count: {snap.lastCount.locationName} ·{" "}
+                {fmtShortDate(snap.lastCount.date)} · {snap.lastCount.varianceLines}{" "}
+                variance{snap.lastCount.varianceLines === 1 ? "" : "s"}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      <NewReportSheet
+        opened={newOpen}
+        onClosed={() => setNewOpen(false)}
+        defaultDate={today}
+        onCreated={(report) => openReport(report.id)}
+        onOpenExisting={(id) => openReport(id)}
+      />
+      {countOpen && countLocation && (
+        <CountSheet
+          opened
+          onClosed={() => setCountOpen(false)}
+          location={countLocation}
+        />
+      )}
+    </section>
+  );
+}

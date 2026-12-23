@@ -106,6 +106,9 @@ jobs:
             specs: >-
               e2e/g19-register.spec.ts
               e2e/g20-register-flows.spec.ts
+          - shard: dashboard
+            specs: >-
+              e2e/g21-dashboard.spec.ts
     defaults:
       run:
         working-directory: app

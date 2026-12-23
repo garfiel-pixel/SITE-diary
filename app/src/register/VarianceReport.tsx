@@ -114,7 +114,7 @@ export function VarianceReport() {
           data-testid="variance-back"
           onClick={goRegister}
         >
-          ← Register
+          ← Back
         </button>
         <h2
           id="variance-heading"

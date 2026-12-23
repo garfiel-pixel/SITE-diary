@@ -10,6 +10,8 @@
      #/register               stock register home
      #/register/item/:itemId/:locationId
                               one stock item at one location
+     #/register/variance      variance report (posted counts)
+     #/overview               dashboard: needs attention, order list, today
    location.hash is the only route state; browser Back/Forward, refresh and
    deep links all work. */
 
@@ -22,7 +24,8 @@ export type Screen =
   | "legacy"
   | "register"
   | "item"
-  | "variance";
+  | "variance"
+  | "overview";
 
 export interface HomeRoute {
   screen: "home";
@@ -58,6 +61,10 @@ export interface VarianceRoute {
   screen: "variance";
 }
 
+export interface OverviewRoute {
+  screen: "overview";
+}
+
 export type Route =
   | HomeRoute
   | ReportRoute
@@ -65,7 +72,8 @@ export type Route =
   | LegacyRoute
   | RegisterRoute
   | ItemRoute
-  | VarianceRoute;
+  | VarianceRoute
+  | OverviewRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const RE_ID = /^[A-Za-z0-9._~-]+$/;
@@ -75,6 +83,7 @@ const RE_DAY = /^\/date\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 const RE_REGISTER = /^\/register$/;
 const RE_REGISTER_VARIANCE = /^\/register\/variance$/;
 const RE_REGISTER_ITEM = /^\/register\/item\/([^/]+)\/([^/]+)$/;
+const RE_OVERVIEW = /^\/overview$/;
 
 function validDate(s: string): s is string {
   if (!RE_DATE.test(s)) return false;
@@ -92,6 +101,7 @@ function parseHash(hash: string): Route {
   if (trimmed === "" || trimmed === "/" || trimmed === "/home") {
     return { screen: "home" };
   }
+  if (RE_OVERVIEW.test(trimmed)) return { screen: "overview" };
   if (RE_REGISTER.test(trimmed)) return { screen: "register" };
   if (RE_REGISTER_VARIANCE.test(trimmed)) return { screen: "variance" };
   const regItem = RE_REGISTER_ITEM.exec(trimmed);
@@ -172,6 +182,13 @@ export function openRegisterItem(itemId: string, locationId: string): void {
   const hash = `#/register/item/${itemId}/${locationId}`;
   if (location.hash === hash) return;
   history.pushState({ fromRegister: true }, "", hash);
+  notifyRoute();
+}
+
+export function openOverview(): void {
+  flushBeforeNavigate();
+  if (location.hash === "#/overview") return;
+  history.pushState({ fromHome: true }, "", "#/overview");
   notifyRoute();
 }
 

@@ -224,7 +224,7 @@ record(
 );
 
 // ---------------------------------------------------------- G13 --------
-const gateOrder = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G14", "G15", "G16", "G17", "G18", "G19", "G20", "Export"];
+const gateOrder = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21", "Export"];
 const prior = new Map(results.map((r) => [r.gate, r]));
 const allOk =
   gateOrder.every((g) => prior.get(g)?.ok) &&

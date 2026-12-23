@@ -25,7 +25,7 @@ export const CONFIG = {
     dictation: false,
     haptics: true,
     register: true,
-    dashboard: false,
+    dashboard: true,
     assistant: "off" as AssistantMode,
   },
 } as const;

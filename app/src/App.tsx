@@ -10,6 +10,7 @@ import { seedRegisterIfNeeded } from "./register/seed";
 import { RegisterHome } from "./register/RegisterHome";
 import { ItemDetail } from "./register/ItemDetail";
 import { VarianceReport } from "./register/VarianceReport";
+import { Overview } from "./dashboard/Overview";
 import { startSync } from "./sync";
 import { ActivationGate } from "./components/ActivationGate";
 import { DiaryScreen } from "./diary/DiaryScreen";
@@ -191,6 +192,7 @@ function MainShell({
     else if (route.screen === "register") document.title = "Stock register — Pave-Con";
     else if (route.screen === "item") document.title = "Stock item — Pave-Con";
     else if (route.screen === "variance") document.title = "Variance report — Pave-Con";
+    else if (route.screen === "overview") document.title = "Overview — Pave-Con";
     /* Invalid deep links render home; tidy the address so refresh/reload
        cannot land on a broken route again. */
     if (
@@ -418,6 +420,8 @@ function MainShell({
           )
         ) : route.screen === "variance" ? (
           CONFIG.features.register ? <VarianceReport /> : <Home />
+        ) : route.screen === "overview" ? (
+          CONFIG.features.dashboard ? <Overview /> : <Home />
         ) : (
           <Home />
         )}

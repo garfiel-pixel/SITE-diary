@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CONFIG } from "./config";
 import { db, todayISO } from "./db";
-import { openReport, openDateLanding, openRegister } from "./lib/route";
+import { openReport, openDateLanding, openRegister, openOverview } from "./lib/route";
 import { fmtDay, fmtDate } from "./lib/format";
 import { shiftLabel } from "./lib/siteKey";
 import { NewReportSheet } from "./diary/NewReportSheet";
@@ -72,6 +72,18 @@ export function Home() {
       >
         New report
       </button>
+
+      {CONFIG.features.dashboard && (
+        <button
+          type="button"
+          className="chip min-h-[56px] w-full justify-center mb-5"
+          style={{ fontSize: 16 }}
+          data-testid="home-overview"
+          onClick={openOverview}
+        >
+          Overview
+        </button>
+      )}
 
       {CONFIG.features.register && (
         <button
