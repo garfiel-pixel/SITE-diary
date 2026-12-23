@@ -1,10 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "site-diary",
+  "main": "worker/src/index.ts",
   "compatibility_date": "2026-08-28",
   "observability": { "enabled": true },
   "assets": {
     "directory": "./app/dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "site-diary-db",
+      "database_id": "66a2fcd8-b469-498d-9f6d-393c97c77422"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "AUTH_GATE", "class_name": "RedemptionGate" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RedemptionGate"] }]
 }

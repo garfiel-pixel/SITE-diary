@@ -229,11 +229,11 @@
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · <b>cloud backend C1 + C2 API built, tested and deployed 23 December 2026 (GR1–GR5 server side)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
-      <span class="pill warn">Cloud layers are planned, not deployed</span>
+      <span class="pill warn">Cloud API deployed · client sync + manager UI in progress</span>
       <span class="pill ok">M1 built: many diaries per day (G18)</span>
       <span class="pill ok">R1 built: register foundation (G19)</span>
       <span class="pill ok">R2 built: movements, count, variance (G20)</span>
@@ -420,7 +420,10 @@
     the default flag stays <code>"rules"</code> and a runtime override in <code>localStorage</code> switches
     <code>off | rules | on-device</code> without a rebuild. Evidence: <code>docs/evidence/G24.md</code>; tests:
     <code>app/e2e/g24-model.spec.ts</code> and <code>app/scripts/assistant-model.test.ts</code>. CI adds a tenth e2e
-    shard (<code>model</code>). The local scope is complete; next is the cloud phase (C1 / GR1–GR3).</p>
+    shard (<code>model</code>). The local scope is complete. The cloud phase started the same day: the C1 + C2 API
+    Worker (<code>worker/src/index.ts</code>, D1 <code>site-diary-db</code>, <code>RedemptionGate</code> Durable Object) is
+    built, tested by the 35-test worker suite and deployed on Cloudflare; the client sync, manager exceptions/receipts UI
+    and the UI touch-up follow.</p>
   </div>
   </div>
 
@@ -1662,7 +1665,10 @@ Report: files changed, gate evidence, deviations.</div>
     <b>R5 (handover &amp; recovery) is built and G25 passes</b> (evidence: <code>docs/evidence/G25.md</code>);
     <b>A1 (rules assistant) is built and G23 passes</b> (evidence: <code>docs/evidence/G23.md</code>);
     <b>A2 (on-device model adapter, opt-in) is built and G24 passes</b> (evidence: <code>docs/evidence/G24.md</code>).
-    The local scope is complete; C1–C2 (cloud) are not built yet.
+    The local scope is complete. The cloud backend (C1 + C2 API: append-only D1 ledger, idempotent sync, role × site
+    scope resolver, invite/redeem + revocation, audit, exceptions queue, signed receipts) is built, tested and deployed;
+    the client sync, manager exceptions/receipts UI and the UI touch-up are in progress. Evidence:
+    <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1753,14 +1759,14 @@ Report: files changed, gate evidence, deviations.</div>
           <td>M</td>
         </tr>
         <tr>
-          <td><b>C1 · Register cloud sync + RBAC</b><br><span class="small">when cloud phases start</span></td>
+          <td><b>C1 · Register cloud sync + RBAC</b><br><span class="small">backend built · GR1–GR3 server side PASS · client sync in progress</span></td>
           <td>D1 stock tables (append-only movements, counts + lines, <code>client_id</code> unique), idempotent sync, server balance projection, invite + verified-subject binding, role × site scope resolver, revocation, audit, stale-count <code>409</code>, conflict UX.</td>
           <td><b>GR1–GR3</b></td>
           <td>Replay/retry never duplicates; projection rebuild equals live; every sync/query scoped by role + site; email is not the identity key; stale count returns a review card; offline queue survives 401; revoke takes effect on the next request.</td>
           <td>L</td>
         </tr>
         <tr>
-          <td><b>C2 · Manager exceptions + receipts</b><br><span class="small">after C1 and P8</span></td>
+          <td><b>C2 · Manager exceptions + receipts</b><br><span class="small">backend built · GR4–GR5 server side PASS · manager UI in progress</span></td>
           <td>Exceptions queue in the manager dashboard (low/out, variance over threshold, stale counts, backdated counts, unreceived transfers, missing diaries, stuck drafts); signed Field Receipt snapshot for submitted reports and posted counts (hash, revision, actor, totals, attachment hashes).</td>
           <td><b>GR4–GR5</b></td>
           <td>Every exception links to its source row and is site-scoped; no exception without a rule; receipt verifies against stored payload/revision and fails on tamper; no blockchain.</td>
@@ -1953,7 +1959,11 @@ Report: files changed, gate evidence, deviations.</div>
     (<code>docs/evidence/G24.md</code>); it stays opt-in (<code>features.assistant = "on-device"</code>), the
     default is still rules, and a real Chromium 156 on this machine exposes the Prompt API and its read-only
     <code>availability()</code> probe reports <code>downloadable</code>. The local scope (M1, R1–R5, A1–A2)
-    is complete; next is the cloud phase (C1 / GR1–GR3). The access/RBAC +
+    is complete. <b>Cloud backend (C1 + C2 API) is built and deployed</b>: Worker <code>worker/src/index.ts</code>, D1
+    <code>site-diary-db</code>, <code>RedemptionGate</code> Durable Object, verified by <code>worker/tests</code>
+    (35 tests) and a 55-check live smoke against <code>https://site-diary.garfieldprocis.workers.dev</code>; evidence
+    <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>. Client sync, manager UI and the UI touch-up are in progress.
+    The access/RBAC +
     sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
     implementation belongs to cloud P4/P5/P8 and C1. Exceptions and signed receipts are C2, after C1 and P8.</p>
   </div>
@@ -1969,7 +1979,9 @@ Report: files changed, gate evidence, deviations.</div>
       The 23 Dec 2026 extension (register, dashboard,
       tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
       contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
-      A2 (the optional on-device model adapter) is built but stays opt-in; the cloud phases remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      A2 (the optional on-device model adapter) is built but stays opt-in; the cloud backend (C1 + C2 API, gates GR1–GR5
+      server side) is built and deployed, while client sync, the manager UI and the remaining cloud phases (P2–P10) are
+      still planned. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
       Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
@@ -2106,7 +2118,7 @@ Report: files changed, gate evidence, deviations.</div>
       }),
 
       n("hosting", "Cloudflare Worker (assets)", "app/dist + SPA fallback", "host", 5, 0, {
-        risk: 2, files: ["wrangler.jsonc"], desc: "Static hosting only: serves app/dist and falls back to index.html for unknown paths. No API, D1 or R2 binding yet.",
+        risk: 2, files: ["wrangler.jsonc"], desc: "Worker + static assets: serves app/dist with SPA fallback; /api/* runs first and is handled by worker/src/index.ts with D1 (DB) and the RedemptionGate Durable Object (AUTH_GATE). No R2 binding yet.",
         failure: "SPA fallback returns HTML for a missing .js path, which looks like a module error rather than a 404."
       }),
       n("headers", "_headers", "CSP · cache · HSTS", "host", 5, 1, {
@@ -2135,7 +2147,7 @@ Report: files changed, gate evidence, deviations.</div>
 
   const TARGET = {
     title: "Cloud target",
-    note: "Additive on top of today: the field app keeps working offline, while the Worker adds identity, report storage, photos and the manager read path. Dashed boxes are not built.",
+    note: "Additive on top of today: the field app keeps working offline, while the Worker adds identity, report storage, photos and the manager read path. Dashed boxes are not built yet; the C1/C2 API Worker (worker/src/index.ts + D1 + RedemptionGate) is deployed.",
     cols: ["client", "client", "api", "store", "identity", "ops"],
     nodes: [
       n("field", "Field PWA", "diary + offline PDF", "client", 0, 1, {

@@ -1,0 +1,16 @@
+{
+  "name": "site-diary-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Site Diary cloud API Worker — D1 register sync, RBAC, exceptions queue and signed receipts.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test --experimental-strip-types tests/ledger.test.ts tests/policy.test.ts tests/receipts.test.ts tests/exceptions.test.ts tests/http.test.ts tests/api.test.ts",
+    "dev": "wrangler dev --config ../wrangler.jsonc",
+    "deploy": "wrangler deploy --config ../wrangler.jsonc"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

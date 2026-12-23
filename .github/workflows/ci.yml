@@ -68,6 +68,32 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+  worker:
+    name: worker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Type-check Worker
+        working-directory: app
+        run: ./node_modules/.bin/tsc -p ../worker/tsconfig.json --noEmit
+
+      - name: Worker tests
+        working-directory: worker
+        run: npm test
+
   e2e:
     name: e2e (${{ matrix.shard }})
     needs: build

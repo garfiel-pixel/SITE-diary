@@ -1,5 +1,57 @@
 # NOTES — assumptions, verification and scope
 
+## Cloud register sync + RBAC + receipts — backend implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 server side)
+
+The cloud phase started after A2. The **backend** (Cloudflare Worker + D1 + one Durable Object) is built, tested
+and deployed; the client sync module, the cloud UI and the UI touch-up are the next step.
+
+- **Deployment:** `https://site-diary.garfieldprocis.workers.dev` — one Worker (`site-diary`, `worker/src/index.ts`)
+  with the existing PWA as static assets. `assets.run_worker_first: ["/api/*"]` sends only `/api/*` to the Worker;
+  every other path is the SPA as before. Bindings: D1 `DB` → `site-diary-db` (16 tables from `worker/schema.sql`),
+  Durable Object `AUTH_GATE` → `RedemptionGate` (migration `v1`, SQLite class), `ASSETS`. Secrets (Cloudflare only,
+  never in the repo): `CODE_PEPPER`, `AUDIT_KEY`, `BOOTSTRAP_SECRET`.
+- **Ledger (`worker/src/ledger.ts`, pure):** `applyMovement`, `applyTransferPair` (both legs or neither),
+  `applyCount`, `projectBalances`. Rules: `client_id` replay → `duplicate` with the same server id; opening once;
+  negative stock blocked; unit lock; adjustment needs reason + direction; return needs note; reversal needs a reason,
+  must match item/location/qty, is allowed once, and count adjustments are never reversible
+  (`count_adjustment_not_reversible`). A count's `baseMovementSeq` is the **location cursor** (sum of the location's
+  balance row sequences — the same value as `locationMovementSeq()` in `app/src/register/ledger.ts`); stale →
+  `count_stale` with `currentSeq`; posting writes one adjustment per non-zero variance line with
+  `clientId = "<countClientId>:<itemId>"`.
+- **API (`worker/src/index.ts`):** `/api/health`; `/api/admin/bootstrap` (`x-bootstrap-secret`, one org ever);
+  `/api/auth/redeem`, `/api/auth/logout`, `/api/me`; `/api/sync/push` (≤1000 rows, whole batch refused on an
+  out-of-scope site, new rows + changed balances + audit in one D1 batch, `409 count_stale` with `conflicts` while
+  other rows still store); `/api/sync/pull?since=&siteId=`; `/api/register/balances`, `/api/register/movements`;
+  `/api/manager/exceptions` (`out`, `low`, `variance`, `backdated_count`, `unreceived_transfer`); `/api/manager/export`
+  (CSV, audited); `/api/receipts` (create count/report, list, get, verify); `/api/admin/invites` (create/list/revoke),
+  `/api/admin/memberships/:id/revoke`, `/api/admin/audit`, `/api/admin/rebuild`.
+- **Auth (`worker/src/policy.ts`, `worker/src/http.ts`):** roles `owner | pm | supervisor | auditor` × site scope via
+  one resolver (`scopeFor`, `checkSite`, `checkAction`). Invite codes `SD-XXXX-XXXX-XXXX` are stored only as
+  `sha256(CODE_PEPPER:code)` + last-4 hint; redeem is claimed once by the `RedemptionGate` Durable Object (30
+  attempts/min/IP) and then by a conditional `UPDATE` before any user row is written. Redeem returns a device
+  credential once (hashed in `devices`) and sets an HttpOnly `SameSite=Lax; Secure` cookie `sd_session` (hashed in
+  `sessions`, 14-day idle / 90-day absolute). Revoking a membership revokes all its sessions and devices; the next
+  request gets `401`. Cookie-authenticated writes need a same-origin `Origin` (or `Sec-Fetch-Site: same-origin`);
+  bearer device credentials are not ambient and skip that check. Every failure uses
+  `{ ok:false, error:{ code, message, ...extra } }`.
+- **Receipts (`worker/src/receipts.ts`, pure):** canonical JSON → SHA-256 payload hash; server-recomputed totals
+  (count: lines/varianceLines/expected/counted/variance/absVariance; report: workforce/hours/materials/photos);
+  sorted attachment hashes; HMAC-SHA256 signature with `AUDIT_KEY`; verification recomputes both and returns
+  `payload_tampered` or `signature_invalid` (HTTP 422 + `receipt.verify_failed` audit). No blockchain.
+- **Tests:** `worker/tests` — 35 tests (`cd worker && npm test`, or `npm run test:worker` from `app/`):
+  `ledger.test.ts` 5, `policy.test.ts` 2, `receipts.test.ts` 8, `exceptions.test.ts` 6, `http.test.ts` 6,
+  `api.test.ts` 8 (real Worker handler against `worker/schema.sql` in `node:sqlite` + a storage-backed fake
+  `RedemptionGate`). CI job `worker` runs `tsc -p worker/tsconfig.json --noEmit` and `npm test`.
+- **Verified live 23 Dec 2026:** deploy `741bfd08` (bundle 91.98 KiB / 19.54 KiB gzip, 28 assets), then a 55-check
+  smoke script on a fresh org (health, static + SPA fallback, bootstrap guards, redeem/replay, me, catalogue push,
+  opening + replay, transfer pair, over-issue rejection, stale count 409, count post, pull, balances, exceptions,
+  export CSV, count + report receipts, verify, audit, rebuild, supervisor/pm/auditor scope checks, bad origin 403,
+  logout, 404). Afterwards the database was wiped (`orgs: 0`) and the three secrets rotated; evidence in
+  `docs/evidence/GR1.md`–`GR5.md`.
+- **Not built yet:** client outbox/sync (`app/src/cloud/*`), redeem/sign-in and cloud status UI, 409 review card,
+  401 pause, manager exceptions + receipts UI, UI touch-up, e2e gate for the cloud client, `missing_diary` /
+  `stuck_draft` exception rules (need report ingest), report-photo storage (R2).
+
 ## On-device model adapter — implemented 23 Dec 2026 (A2, gate G24)
 
 The assistant keeps its rules-only default (L0); the optional on-device model path (L1) now exists
