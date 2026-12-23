@@ -7,7 +7,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import type { StockBalance, StockItem, StockLevel, StockLocation } from "./types";
 import { deleteSampleRegister, stockStatus } from "./ledger";
-import { goHome, openRegisterItem, openVarianceReport } from "../lib/route";
+import { goHome, openRecovery, openRegisterItem, openVarianceReport } from "../lib/route";
 import { fmtQtyUnit, levelLine } from "./format";
 import { StatusPill } from "./StatusPill";
 import { AddItemSheet } from "./AddItemSheet";
@@ -184,6 +184,14 @@ export function RegisterHome() {
           onClick={openVarianceReport}
         >
           Variance report
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="register-recovery"
+          onClick={openRecovery}
+        >
+          Handover &amp; recovery
         </button>
       </div>
 

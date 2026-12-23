@@ -223,13 +223,13 @@
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
       Extended 23 Dec 2026 with the plan for the stock <b>register</b>, the <b>dashboard</b>, a tiny
       <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1), the
-      register foundation (R1), the movement/count/variance flows (R2), the dashboard (R3) and the diary ↔ register link (R4) are
-      <b>built and verified</b>; the rest of the register (R5) and the assistant remain planned.
+      register foundation (R1), the movement/count/variance flows (R2), the dashboard (R3), the diary ↔ register link (R4) and handover &amp; recovery (R5) are
+      <b>built and verified</b>; the assistant remains planned.
     </p>
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
@@ -239,8 +239,9 @@
       <span class="pill ok">R2 built: movements, count, variance (G20)</span>
       <span class="pill ok">R3 built: dashboard + order list (G21)</span>
       <span class="pill ok">R4 built: diary ↔ register link (G22)</span>
-      <span class="pill warn">R5 · assistant: planned</span>
-      <span class="pill ok">CI split: build + unit + 7 e2e shards</span>
+      <span class="pill ok">R5 built: handover &amp; recovery (G25)</span>
+      <span class="pill warn">Assistant: planned</span>
+      <span class="pill ok">CI split: build + unit + 8 e2e shards</span>
       <span class="pill">Re-review fixes applied 23 Dec 2026</span>
     </div>
     <nav class="toc" aria-label="On this page">
@@ -278,13 +279,13 @@
   </p>
 
   <h2 id="map">Dependency map</h2>
-  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R4 built, R5 planned), the assistant (planned) and the multi-site diary fix, which is built.</p>
+  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R5 built), the assistant (planned) and the multi-site diary fix, which is built.</p>
 
   <div class="tabs" role="tablist" aria-label="Architecture views">
     <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="graphPanel" data-graph="current">As built (today)</button>
     <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="graphPanel" data-graph="target">Cloud target (planned)</button>
     <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="graphPanel" data-graph="login">Manager login flow</button>
-    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1–R4 built)</button>
+    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1–R5 built)</button>
     <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (planned)</button>
     <button class="tab" role="tab" id="tab-multisite" aria-selected="false" aria-controls="graphPanel" data-graph="multisite">Multi-site fix (built)</button>
   </div>
@@ -372,7 +373,23 @@
     “Issue reversed — stock restored” while the diary text stays as written. Evidence:
     <code>docs/evidence/G22.md</code>; tests: <code>app/e2e/g22-diary-link.spec.ts</code> and
     <code>app/scripts/stock-link.test.ts</code>. CI adds a seventh e2e shard (<code>diarylink</code>).
-    R5 and the assistant remain planned.</p>
+    R5 and the assistant remained planned at that gate.</p>
+  </div>
+
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — R5, gate G25 PASS.</b> What shipped: <code>app/src/register/handover.ts</code>
+    (handover pack for one location and date range: movement rows including reversals and count
+    adjustments, the same variance report, per-item opening / in-range / closing totals and
+    reconciliation, JSON + CSV with MOVEMENTS, VARIANCE and TOTALS sections);
+    <code>app/src/register/recovery.ts</code> + <code>recoveryDb.ts</code> (privacy-safe Safe Mode
+    diagnostics bundle with schema version, table and queue counts, redacted failed
+    <code>clientId</code>s and storage estimate; logical backup export; validated restore in one
+    transaction with balances rebuilt; cache-only clear); the Handover &amp; recovery screen
+    (<code>#/recovery</code>, <code>app/src/register/RecoveryScreen.tsx</code>) reached from
+    Register home with the four guided steps, two-step restore and pack downloads. Evidence:
+    <code>docs/evidence/G25.md</code>; tests: <code>app/e2e/g25-handover.spec.ts</code>,
+    <code>app/scripts/handover.test.ts</code> and <code>app/scripts/recovery.test.ts</code>. CI adds
+    an eighth e2e shard (<code>handover</code>). The assistant (A1–A2) remains planned.</p>
   </div>
   </div>
 
@@ -1610,8 +1627,9 @@ Report: files changed, gate evidence, deviations.</div>
     <b>R1 (register foundation) is built and G19 passes</b> (evidence: <code>docs/evidence/G19.md</code>);
     <b>R2 (movements, count and variance) is built and G20 passes</b> (evidence: <code>docs/evidence/G20.md</code>);
     <b>R3 (dashboard and order list) is built and G21 passes</b> (evidence: <code>docs/evidence/G21.md</code>);
-    <b>R4 (diary ↔ register link) is built and G22 passes</b> (evidence: <code>docs/evidence/G22.md</code>).
-    R5, A1–A2 and C1–C2 are not built yet.
+    <b>R4 (diary ↔ register link) is built and G22 passes</b> (evidence: <code>docs/evidence/G22.md</code>);
+    <b>R5 (handover &amp; recovery) is built and G25 passes</b> (evidence: <code>docs/evidence/G25.md</code>).
+    A1–A2 and C1–C2 are not built yet.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1681,10 +1699,10 @@ Report: files changed, gate evidence, deviations.</div>
           <td>S</td>
         </tr>
         <tr>
-          <td><b>R5 · Handover &amp; recovery</b><br><span class="small">later, after core gates</span></td>
-          <td>Safe Mode diagnostics bundle (schema version, queue counts, failed <code>clientId</code>s redacted, storage estimate, export JSON); backup/restore drill; CSV/JSON handover pack for a location/date range (movement ledger, variance, reversals).</td>
+          <td><b>R5 · Handover &amp; recovery</b> <span class="pill ok">built · G25 PASS</span></td>
+          <td>Safe Mode diagnostics bundle (schema version, table + queue counts, failed <code>clientId</code>s redacted, storage estimate, export JSON); guided steps (export backup, retry queue, clear cache without deleting drafts); backup/restore drill with validation and balance rebuild; CSV/JSON handover pack for a location/date range (movements, reversals, variance, totals).</td>
           <td><b>G25</b></td>
-          <td>Bundle contains no worker names, photos or secrets; restore from backup equals original ledger; handover pack reconciles to the ledger; works offline.</td>
+          <td>Bundle contains no worker names, photos, diary text, tokens or prompts; restore from backup equals original ledger; handover pack reconciles to the ledger and variance report; works offline.</td>
           <td>M</td>
         </tr>
         <tr>
@@ -1896,8 +1914,9 @@ Report: files changed, gate evidence, deviations.</div>
     (<code>docs/evidence/G19.md</code>). <b>R2 (movements, count and variance) is built — gate G20 PASS</b>
     (<code>docs/evidence/G20.md</code>). <b>R3 (dashboard and order list) is built — gate G21 PASS</b>
     (<code>docs/evidence/G21.md</code>). <b>R4 (diary ↔ register link) is built — gate G22 PASS</b>
-    (<code>docs/evidence/G22.md</code>). Next is R5 (handover &amp; recovery), then A1
-    (rules assistant); these need no Cloudflare bindings, no custom domain and no
+    (<code>docs/evidence/G22.md</code>). <b>R5 (handover &amp; recovery) is built — gate G25 PASS</b>
+    (<code>docs/evidence/G25.md</code>). Next is A1 (rules assistant) and A2 (optional on-device model
+    adapter); these need no Cloudflare bindings, no custom domain and no
     repository visibility change. They can
     start immediately on the current baseline, one phase per gate. A2 (on-device model adapter) is optional and starts only
     after a desktop Chrome availability spike; cloud register sync stays with the existing cloud phases. The access/RBAC +
@@ -1911,11 +1930,11 @@ Report: files changed, gate evidence, deviations.</div>
       <code>7bb9c78</code> (which already contains the 30 Nov 2026 fixes in <code>ae8acf6</code> and <code>393881e</code>),
       calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix (gate G18 PASS),
       R1 register foundation (gate G19 PASS), R2 movements/count/variance (gate G20 PASS), R3 dashboard + order list
-      (gate G21 PASS) and R4 diary ↔ register link (gate G22 PASS) built on 23 Dec 2026</b>.
+      (gate G21 PASS), R4 diary ↔ register link (gate G22 PASS) and R5 handover &amp; recovery (gate G25 PASS) built on 23 Dec 2026</b>.
       The 23 Dec 2026 extension (register, dashboard,
       tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
       contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
-      the rest of the register (R5) and the assistant remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      the assistant remains <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
       Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
@@ -2299,8 +2318,8 @@ Report: files changed, gate evidence, deviations.</div>
   /* ================= 23 Dec 2026 planned scope ================= */
 
   const REGISTER = {
-    title: "Register + dashboard (R1–R4 built · R5+ planned)",
-    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20), R3 (dashboard and order list, gate G21) and R4 (diary ↔ register link, gate G22) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share, the 14-day variance window, and the Take from stock diary link (stockLink.ts + MovementSheet reportId/initialQty) with its issued/reversed status line. Handover, assistant and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
+    title: "Register + dashboard (R1–R5 built · assistant+ planned)",
+    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20), R3 (dashboard and order list, gate G21) and R4 (diary ↔ register link, gate G22) and R5 (handover & recovery, gate G25) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share, the 14-day variance window, the Take from stock diary link (stockLink.ts + MovementSheet reportId/initialQty) with its issued/reversed status line, and the Handover & recovery screen (#/recovery: handover.ts pack JSON/CSV, Safe Mode diagnostics bundle, backup/restore with rebuild, cache-only clear). Assistant and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
     cols: ["screen", "logic", "ledger", "runtime", "api", "store"],
     nodes: [
       n("regHome", "Register home", "locations · item cards · status", "screen", 0, 0, {
@@ -2338,6 +2357,11 @@ Report: files changed, gate evidence, deviations.</div>
         desc: "Opened from Register, Diary or Overview. L0 actions are deterministic buttons; L1 note-to-draft and tidy-notes appear only when the adapter reports available.",
         failure: "A model call in the render path or an auto-save would make the assistant slow and untrustworthy."
       }),
+      n("recoveryScreen", "Handover & recovery", "Safe Mode · backup · handover pack", "screen", 0, 8, {
+        risk: 2, files: ["app/src/register/RecoveryScreen.tsx"],
+        desc: "R5 screen at #/recovery from Register home: Safe Mode summary (schema, counts, storage, redacted failed IDs), guided steps (export backup, retry queue, clear cache without deleting drafts, export diagnostics), two-step restore and the handover pack builder for a location and date range with JSON/CSV downloads.",
+        failure: "If diagnostics included diary text, photos or tokens, sharing a bundle for support would leak field data; if restore skipped validation it could wipe good data."
+      }),
       n("diaryMaterials", "Diary materials", "Take from stock · reportId link", "screen", 0, 7, {
         files: ["app/src/diary/DiaryScreen.tsx", "app/src/diary/stockLink.ts"],
         desc: "R4: a material row that matches an active stock item (stockItemId, or name + unit for older rows) shows a 56 px Take from stock chip which opens the shared Issue sheet with reportId and the row quantity pre-filled. The diary never writes the ledger; reversing the linked issue restores stock and flips the row status while the diary text stays.",
@@ -2368,6 +2392,11 @@ Report: files changed, gate evidence, deviations.</div>
         planned: true, files: ["new app/src/assistant/draft.ts"],
         desc: "Turns a typed note into a proposed movement. L0 handles chips and a few fixed patterns; L1 uses the model with a JSON schema, then validates against the catalogue. Always returns a draft.",
         failure: "Guessing an item or quantity without asking is worse than doing nothing; low confidence must ask."
+      }),
+      n("handoverPack", "handover.ts + recovery.ts", "reconcile · diagnostics · backup format", "logic", 1, 6, {
+        risk: 2, files: ["app/src/register/handover.ts", "app/src/register/recovery.ts", "app/src/register/recoveryDb.ts"],
+        desc: "R5 pure builders: buildHandoverPack (movement rows, variance report, per-item opening / in-range / closing, reconciliation), handoverJson/handoverCsv, buildRecoveryBundle with redactClientId, parseBackup; recoveryDb exports the backup, restores it in one transaction and rebuilds balances, and clears Cache Storage only.",
+        failure: "If handover totals were summed in the screen they would drift from the ledger; if the backup restore did not rebuild balances the cache could disagree with the restored movements."
       }),
       n("sampleReg", "Sample register", "badged · deletable", "logic", 1, 5, {
         files: ["app/src/register/seed.ts"],
@@ -2453,6 +2482,7 @@ Report: files changed, gate evidence, deviations.</div>
       ["regHome", "ledgerLogic"], ["itemDetail", "ledgerLogic"], ["moveSheet", "ledgerLogic"],
       ["countSheet", "ledgerLogic"], ["varianceReport", "ledgerLogic"], ["overview", "selectors"],
       ["assistantSheet", "selectors"], ["assistantSheet", "noteParser"], ["diaryMaterials", "moveSheet"],
+      ["recoveryScreen", "handoverPack"], ["handoverPack", "ledgerLogic"], ["handoverPack", "dexieReg"],
       ["ledgerLogic", "dexieReg"], ["ledgerLogic", "guards"], ["selectors", "balances"],
       ["orderList", "selectors"], ["noteParser", "guards"], ["sampleReg", "dexieReg"],
       ["dexieReg", "balances"], ["dexieReg", "stockCounts"], ["moveSheet", "regUndo"],

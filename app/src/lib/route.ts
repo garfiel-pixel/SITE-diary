@@ -11,6 +11,7 @@
      #/register/item/:itemId/:locationId
                               one stock item at one location
      #/register/variance      variance report (posted counts)
+     #/recovery               handover pack, Safe Mode diagnostics, backup/restore
      #/overview               dashboard: needs attention, order list, today
    location.hash is the only route state; browser Back/Forward, refresh and
    deep links all work. */
@@ -25,6 +26,7 @@ export type Screen =
   | "register"
   | "item"
   | "variance"
+  | "recovery"
   | "overview";
 
 export interface HomeRoute {
@@ -59,6 +61,8 @@ export interface ItemRoute {
 
 export interface VarianceRoute {
   screen: "variance";
+}export interface RecoveryRoute {
+  screen: "recovery";
 }
 
 export interface OverviewRoute {
@@ -73,6 +77,7 @@ export type Route =
   | RegisterRoute
   | ItemRoute
   | VarianceRoute
+  | RecoveryRoute
   | OverviewRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
@@ -82,6 +87,7 @@ const RE_REPORT = /^\/report\/([^/]+)$/;
 const RE_DAY = /^\/date\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 const RE_REGISTER = /^\/register$/;
 const RE_REGISTER_VARIANCE = /^\/register\/variance$/;
+const RE_RECOVERY = /^\/recovery$/;
 const RE_REGISTER_ITEM = /^\/register\/item\/([^/]+)\/([^/]+)$/;
 const RE_OVERVIEW = /^\/overview$/;
 
@@ -104,6 +110,7 @@ function parseHash(hash: string): Route {
   if (RE_OVERVIEW.test(trimmed)) return { screen: "overview" };
   if (RE_REGISTER.test(trimmed)) return { screen: "register" };
   if (RE_REGISTER_VARIANCE.test(trimmed)) return { screen: "variance" };
+  if (RE_RECOVERY.test(trimmed)) return { screen: "recovery" };
   const regItem = RE_REGISTER_ITEM.exec(trimmed);
   if (regItem && RE_ID.test(regItem[1]!) && RE_ID.test(regItem[2]!)) {
     return { screen: "item", itemId: regItem[1]!, locationId: regItem[2]! };
@@ -196,6 +203,13 @@ export function openVarianceReport(): void {
   flushBeforeNavigate();
   if (location.hash === "#/register/variance") return;
   history.pushState({ fromRegister: true }, "", "#/register/variance");
+  notifyRoute();
+}
+
+export function openRecovery(): void {
+  flushBeforeNavigate();
+  if (location.hash === "#/recovery") return;
+  history.pushState({ fromRegister: true }, "", "#/recovery");
   notifyRoute();
 }
 

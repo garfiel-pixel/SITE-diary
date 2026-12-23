@@ -112,6 +112,9 @@ jobs:
           - shard: diarylink
             specs: >-
               e2e/g22-diary-link.spec.ts
+          - shard: handover
+            specs: >-
+              e2e/g25-handover.spec.ts
     defaults:
       run:
         working-directory: app

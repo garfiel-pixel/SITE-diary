@@ -1,5 +1,57 @@
 # NOTES — assumptions, verification and scope
 
+## Handover & recovery — implemented 23 Dec 2026 (R5, gate G25)
+
+The register can now be handed over and recovered offline:
+
+- **Handover pack (`src/register/handover.ts`, pure):** `buildHandoverPack` for one
+  location and inclusive date range returns the movement ledger rows (including reversals and
+  count-generated adjustments; rows before `from` fold into opening, rows after `to` are
+  excluded, other locations ignored), the same variance report as
+  `buildVarianceReport` for that range, per-item totals (`opening`, `inRange`, `closing`,
+  `countVariance`, `ledgerAdjustments`, `reconciled`) and pack totals (`movements`,
+  `reversals`, `countVariance`, `ledgerAdjustments`, `reconciled`). `handoverJson` and
+  `handoverCsv` (sections: header, MOVEMENTS, VARIANCE with its TOTAL row, TOTALS per item
+  and ALL) render it for download. `closing` reconciles to the ledger balance and the
+  variance totals reconcile to the count-generated adjustments.
+- **Safe Mode bundle (`src/register/recovery.ts`, pure; `recoveryDb.ts` for Dexie):**
+  `buildRecoveryBundle` contains only the format/version, generated time, schema version
+  (`db.verno`), online flag, table row counts, queue counts (reports draft/saved/uploading/
+  uploaded; movements and counts pending/uploading/uploaded/failed), failed `clientId`s
+  **redacted** (`abc…xyz`) and the storage estimate (`usage`, `quota`, `persisted`). No diary
+  text, worker names, photo blobs, tokens or prompts are included. `collectRecoveryBundle`
+  reads the local tables and `navigator.storage`.
+- **Backup and restore:** `exportBackup` writes a JSON file (`pavecon-backup`, version 1,
+  schema version, `photoCount`, and the `reports`, `memo` and six register tables; photo
+  blobs are counted, not embedded). `restoreBackup` validates the file (`parseBackup`:
+  `invalid_json` / `invalid_format` / `invalid_data`) before touching anything, then replaces
+  those tables in one Dexie transaction and rebuilds `stockBalances` from the restored
+  movements. Settings (activation) and photos are left untouched. Invalid files change
+  nothing.
+- **Recovery screen (`src/register/RecoveryScreen.tsx`, `#/recovery`):** reached from Register
+  home “Handover & recovery” (`register-recovery`). Safe Mode block shows schema version,
+  row/queue summary, storage line, redacted failed IDs, and four guided steps: Export backup
+  (the one accent button), Retry the queue (`flush()`), Clear cache without deleting drafts
+  (Cache Storage only, IndexedDB untouched), Export diagnostics JSON. Restore is two-step
+  (choose file → preview → “Replace local data”). Handover block has location chips,
+  from/to dates (default last 30 days), live totals, per-item lines, Download JSON and
+  Download CSV. All inline styles use existing tokens; no new colours or fonts.
+- **Routing:** `recovery` screen, `RE_RECOVERY`, `openRecovery()`; document title “Handover &
+  recovery — Pave-Con”.
+- **Not in R5:** assistant (A1/A2); cloud phases.
+- **Tests:** `scripts/handover.test.ts` (4 tests: filtering/reversals/totals reconcile;
+  unreconciled when the adjustment is missing; empty range; JSON round-trip and CSV rows);
+  `scripts/recovery.test.ts` (4 tests: redaction and no secrets; backup format validation;
+  backup/restore reproduces diaries, memo and ledger with rebuilt balances; invalid restore
+  changes nothing and failed IDs are redacted). `e2e/g25-handover.spec.ts` (2 Playwright
+  tests: handover pack reconcile + JSON/CSV downloads + variance report agreement + offline
+  download; Safe Mode diagnostics bundle, backup/restore drill, invalid file, guided steps,
+  axe light/dark, 56 px targets, one accent button). CI adds an eighth e2e shard `handover`;
+  `verify.mjs` `gateOrder` includes G25.
+
+**Verified 23 Dec 2026:** G25 (2 Playwright tests + 25 unit tests) passes; full
+`npm run verify` exits 0 with G0–G25 PASS; see `docs/evidence/G25.md`.
+
 ## Diary ↔ register link — implemented 23 Dec 2026 (R4, gate G22)
 
 A diary material row can now take stock from the register without the diary ever
