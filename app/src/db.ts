@@ -1,15 +1,23 @@
 /* Dexie is the only store in the app. No localStorage except the tiny
    pre-paint theme flag in index.html. */
 
-import Dexie, { type EntityTable } from "dexie";
-import type { WeatherKey, LossKey, Unit } from "./config";
+import Dexie, { type EntityTable, type Table } from "dexie";
+import type { WeatherKey, LossKey, Unit } from "./config.ts";
 import {
   normalizeSiteKey,
   normaliseShift,
   shiftRank,
   SITE_KEY_VERSION,
   type Shift,
-} from "./lib/siteKey";
+} from "./lib/siteKey.ts";
+import type {
+  StockBalance,
+  StockCount,
+  StockItem,
+  StockLevel,
+  StockLocation,
+  StockMovement,
+} from "./register/types.ts";
 
 export type { Shift };
 
@@ -98,6 +106,12 @@ export class DiaryDB extends Dexie {
   register!: EntityTable<{ id: string; name: string }, "id">;
   memo!: EntityTable<MemoRow, never>;
   settings!: EntityTable<{ key: string; value: unknown }, "key">;
+  stockItems!: EntityTable<StockItem, "id">;
+  stockLocations!: EntityTable<StockLocation, "id">;
+  stockLevels!: EntityTable<StockLevel, "id">;
+  stockMovements!: EntityTable<StockMovement, "id">;
+  stockCounts!: EntityTable<StockCount, "id">;
+  stockBalances!: Table<StockBalance, [string, string]>;
 
   constructor() {
     super("pavecon-site-diary");
@@ -198,6 +212,25 @@ export class DiaryDB extends Dexie {
             report.siteKeyVersion = SITE_KEY_VERSION;
           });
       });
+
+    /* v4: register ledger tables. Additive only — reports, photos, memo,
+       settings and the old register table keep their rows and indexes.
+       Movements and counts are append-only; stockBalances is a rebuildable
+       cache; clientId is the idempotency key for every movement and count. */
+    this.version(4).stores({
+      reports: "id, date, syncState, updatedAt, siteKey, [siteKey+date+shift]",
+      photos: "id, reportId, groupId",
+      register: "id, &name",
+      memo: "[kind+value], kind, uses, lastUsed",
+      settings: "key",
+      stockItems: "id, name, category, active",
+      stockLocations: "id, name, kind, siteKey, active",
+      stockLevels: "id, [itemId+locationId], itemId, locationId, active",
+      stockMovements:
+        "id, &clientId, itemId, locationId, date, type, transferId, reportId, reversesId, countId, [itemId+locationId]",
+      stockCounts: "id, &clientId, locationId, date, status, postedAt",
+      stockBalances: "[itemId+locationId], itemId, locationId, lastMovementAt",
+    });
   }
 }
 

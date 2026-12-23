@@ -7,12 +7,15 @@
                               exactly one report exists, otherwise to the date
                               landing. Old bookmarks and PWA shortcuts keep
                               working.
+     #/register               stock register home
+     #/register/item/:itemId/:locationId
+                              one stock item at one location
    location.hash is the only route state; browser Back/Forward, refresh and
    deep links all work. */
 
 import { flushNow } from "./autosave";
 
-export type Screen = "home" | "report" | "date" | "legacy";
+export type Screen = "home" | "report" | "date" | "legacy" | "register" | "item";
 
 export interface HomeRoute {
   screen: "home";
@@ -34,13 +37,31 @@ export interface LegacyRoute {
   date: string;
 }
 
-export type Route = HomeRoute | ReportRoute | DateRoute | LegacyRoute;
+export interface RegisterRoute {
+  screen: "register";
+}
+
+export interface ItemRoute {
+  screen: "item";
+  itemId: string;
+  locationId: string;
+}
+
+export type Route =
+  | HomeRoute
+  | ReportRoute
+  | DateRoute
+  | LegacyRoute
+  | RegisterRoute
+  | ItemRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const RE_ID = /^[A-Za-z0-9._~-]+$/;
 const RE_LEGACY = /^\/report\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 const RE_REPORT = /^\/report\/([^/]+)$/;
 const RE_DAY = /^\/date\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
+const RE_REGISTER = /^\/register$/;
+const RE_REGISTER_ITEM = /^\/register\/item\/([^/]+)\/([^/]+)$/;
 
 function validDate(s: string): s is string {
   if (!RE_DATE.test(s)) return false;
@@ -57,6 +78,11 @@ function parseHash(hash: string): Route {
   const trimmed = hash.startsWith("#") ? hash.slice(1) : hash;
   if (trimmed === "" || trimmed === "/" || trimmed === "/home") {
     return { screen: "home" };
+  }
+  if (RE_REGISTER.test(trimmed)) return { screen: "register" };
+  const regItem = RE_REGISTER_ITEM.exec(trimmed);
+  if (regItem && RE_ID.test(regItem[1]!) && RE_ID.test(regItem[2]!)) {
+    return { screen: "item", itemId: regItem[1]!, locationId: regItem[2]! };
   }
   const legacy = RE_LEGACY.exec(trimmed);
   if (legacy && validDate(legacy[1]!)) {
@@ -119,6 +145,35 @@ export function replaceWithDateLanding(date: string): void {
   notifyRoute();
 }
 
+export function openRegister(): void {
+  flushBeforeNavigate();
+  if (location.hash === "#/register") return;
+  history.pushState({ fromHome: true }, "", "#/register");
+  notifyRoute();
+}
+
+export function openRegisterItem(itemId: string, locationId: string): void {
+  if (!RE_ID.test(itemId) || !RE_ID.test(locationId)) return;
+  flushBeforeNavigate();
+  const hash = `#/register/item/${itemId}/${locationId}`;
+  if (location.hash === hash) return;
+  history.pushState({ fromRegister: true }, "", hash);
+  notifyRoute();
+}
+
+/** "← Register" from an item: use Back when the item was opened from the
+ *  register, otherwise replace the deep link with the register route. */
+export function goRegister(): void {
+  flushBeforeNavigate();
+  if (history.state && history.state.fromRegister) {
+    history.back();
+    return;
+  }
+  if (location.hash === "#/register") return;
+  history.pushState(null, "", "#/register");
+  notifyRoute();
+}
+
 export function goHome(): void {
   flushBeforeNavigate();
   if (currentRoute().screen === "home") return;
@@ -173,6 +228,9 @@ function sameRoute(a: Route, b: Route): boolean {
   if (a.screen === "report" && b.screen === "report") return a.id === b.id;
   if (a.screen === "date" && b.screen === "date") return a.date === b.date;
   if (a.screen === "legacy" && b.screen === "legacy") return a.date === b.date;
+  if (a.screen === "item" && b.screen === "item") {
+    return a.itemId === b.itemId && a.locationId === b.locationId;
+  }
   return true;
 }
 

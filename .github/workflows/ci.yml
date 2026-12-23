@@ -102,6 +102,9 @@ jobs:
           - shard: multisite
             specs: >-
               e2e/g18-multisite.spec.ts
+          - shard: register
+            specs: >-
+              e2e/g19-register.spec.ts
     defaults:
       run:
         working-directory: app

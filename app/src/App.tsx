@@ -6,6 +6,9 @@ import { CONFIG } from "./config";
 import { getSetting, setSetting, reportsForDate } from "./db";
 import { bootRecovery } from "./db";
 import { seedIfNeeded } from "./seed";
+import { seedRegisterIfNeeded } from "./register/seed";
+import { RegisterHome } from "./register/RegisterHome";
+import { ItemDetail } from "./register/ItemDetail";
 import { startSync } from "./sync";
 import { ActivationGate } from "./components/ActivationGate";
 import { DiaryScreen } from "./diary/DiaryScreen";
@@ -47,6 +50,7 @@ function LogoImage({ width = 120 }: { width?: number }) {
 export async function bootApp(): Promise<void> {
   await bootRecovery();
   await seedIfNeeded();
+  if (CONFIG.features.register) await seedRegisterIfNeeded();
   startSync();
 }
 
@@ -183,6 +187,8 @@ function MainShell({
   useEffect(() => {
     if (route.screen === "home") document.title = "Pave-Con Site Diary";
     else if (route.screen === "date") document.title = `Site diary — ${fmtFull(route.date)}`;
+    else if (route.screen === "register") document.title = "Stock register — Pave-Con";
+    else if (route.screen === "item") document.title = "Stock item — Pave-Con";
     /* Invalid deep links render home; tidy the address so refresh/reload
        cannot land on a broken route again. */
     if (
@@ -396,6 +402,18 @@ function MainShell({
           <DateLanding key={route.date} date={route.date} />
         ) : route.screen === "legacy" ? (
           <LegacyResolver date={route.date} />
+        ) : route.screen === "register" ? (
+          CONFIG.features.register ? <RegisterHome /> : <Home />
+        ) : route.screen === "item" ? (
+          CONFIG.features.register ? (
+            <ItemDetail
+              key={`${route.itemId}:${route.locationId}`}
+              itemId={route.itemId}
+              locationId={route.locationId}
+            />
+          ) : (
+            <Home />
+          )
         ) : (
           <Home />
         )}

@@ -20,8 +20,17 @@ export const CONFIG = {
     githubUrl: "https://github.com/garfiel-pixel",
     repoUrl: "https://github.com/garfiel-pixel/SITE-diary",
   },
-  features: { weatherSuggest: false, dictation: false, haptics: true },
+  features: {
+    weatherSuggest: false,
+    dictation: false,
+    haptics: true,
+    register: true,
+    dashboard: false,
+    assistant: "off" as AssistantMode,
+  },
 } as const;
+
+export type AssistantMode = "off" | "rules" | "on-device";
 
 export type WeatherKey =
   | "clear"
@@ -50,4 +59,17 @@ export type Unit =
   | "gal"
   | "rolls"
   | "kg";
+
+/** The one stock unit list, shared by the item form and the ledger guard. */
+export const UNITS: readonly Unit[] = [
+  "bags",
+  "tonnes",
+  "loads",
+  "pcs",
+  "lengths",
+  "m³",
+  "gal",
+  "rolls",
+  "kg",
+];
 

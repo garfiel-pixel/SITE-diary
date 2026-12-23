@@ -1,5 +1,50 @@
 # NOTES — assumptions, verification and scope
 
+## Register foundation — implemented 23 Dec 2026 (R1, gate G19)
+
+The stock register now exists as a second local ledger beside the diary:
+
+- **Dexie v4 (additive):** six new tables — `stockItems`, `stockLocations`, `stockLevels`,
+  `stockMovements` (`&clientId`), `stockCounts` (`&clientId`), `stockBalances`
+  (`[itemId+locationId]`). Reports, photos, memo, settings and the old `register` table are
+  untouched. v3 was already taken by the multi-site fix, so the register tables are v4.
+- **Ledger module (`src/register/ledger.ts`):** the only home of stock arithmetic.
+  `On hand = Opening + Deliveries + Returns + Transfers in − Issues − Transfers out + Adjustments`.
+  Movements are append-only; `qty` is positive and the type (plus `direction` for adjustments)
+  gives the sign; reversals derive the opposite of the original row.
+- **Transactional writes:** `recordMovement`, `recordTransfer`, `reverseMovement` and
+  `createItem` each run in one Dexie transaction over the tables they touch. The duplicate
+  `clientId` check, the movement row and the incremental `stockBalances` update commit together
+  or not at all. `rebuildBalances()` recomputes every balance row from `stockMovements` alone and
+  is tested equal to the incremental cache after every step of a random ledger.
+- **Guards:** no negative stock (`negative_stock` with the current on-hand); one opening per
+  item + location; unit locked after any movement for the item; transfers are two linked rows
+  (`transferId`) in one transaction with no in-transit balance; returns need a note; adjustments
+  and reversals need a reason; reversals cannot target a reversal, a count-generated adjustment
+  (`countId`) or an opening that is not the only movement, and each row reverses once; items with
+  movements can only be deactivated, not deleted.
+- **Sample register (`src/register/seed.ts`):** Site X + Cement at 10 bags (reorder 15, order up
+  to 40) from 5 seeded movements. Flagged `isSample`, badged SAMPLE in the UI, excluded from
+  `realStockTotals`, deletable from Register home, and never re-seeded (`registerSeededAt`).
+  Seeding is independent of the sample diary report and its `reports.count() > 0` guard.
+- **Screens:** Home → **Stock register** (`#/register`); location chips; item rows with on-hand,
+  unit, status pill (text + icon + colour: OK / Low / Out), reorder line and Sample badge;
+  **Add item**, **Add location**, and **Delete sample data** (two-step confirm). Item detail
+  (`#/register/item/:itemId/:locationId`) shows on-hand, status, thresholds, supplier and the
+  running ledger (In / Out / Balance after each row, newest first), plus opening stock and
+  edit item + level. Empty states say what to do next.
+- **Feature flags (`config.ts`):** `features.register = true`, `features.dashboard = false`,
+  `features.assistant = "off"`. Register routes render Home when the flag is off.
+- **Not in R1:** quick Delivery / Issue / Return / Transfer / Adjust sheets, 6 s undo, the stock
+  count sheet and posting, reversal UI, variance report (R2, G20); dashboard (R3, G21); diary
+  link (R4, G22); handover (R5, G25); assistant (A1/A2).
+- **CI:** a fifth e2e shard `register` runs `e2e/g19-register.spec.ts`; `npm run test:unit` now
+  runs `scripts/site-key.test.ts` and `scripts/ledger.test.ts` (fake-indexeddb, exact devDependency).
+
+**Verified 23 Dec 2026:** G19 (3 Playwright tests + 7 unit tests) passes; full `npm run verify`
+exits 0 with G0–G19 PASS, Lighthouse 100 / 98 / 100; initial JS 141.4 KB gzip (budget 180 KB).
+See `docs/evidence/G19.md` and `../artifacts/gates.txt`.
+
 ## Multi-site diaries — implemented 23 Dec 2026 (M1, gate G18)
 
 The diary can now hold **several reports per date** — one active report per
@@ -41,8 +86,9 @@ The diary can now hold **several reports per date** — one active report per
 - `scripts/dry-run-v3.mjs <export.json>` reports the v3 field/index changes and slot
   collisions before shipping; `npm run test:unit` covers `normalizeSiteKey` and the
   shift helpers.
-- CI is split: `build` (type-check + build + dist artifact), `unit`, and four parallel
-  e2e shards — `core`, `ui`, `flows`, `multisite` — instead of one serial e2e job.
+- CI is split: `build` (type-check + build + dist artifact), `unit`, and parallel e2e shards —
+  `core`, `ui`, `flows`, `multisite` (a fifth shard `register` was added with R1) — instead of one
+  serial e2e job.
 
 **Verified 23 Dec 2026:** G18 (8 Playwright tests + 4 unit tests) passes; full
 `npm run verify` exits 0 (see `docs/evidence/G18.md` and `../artifacts/gates.txt`).

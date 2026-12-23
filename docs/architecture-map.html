@@ -222,19 +222,22 @@
       What the app is made of today, what the paid multi-user build adds, and every place a change
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
       Extended 23 Dec 2026 with the plan for the stock <b>register</b>, the <b>dashboard</b>, a tiny
-      <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1) is
-      <b>built and verified</b>; register, dashboard and assistant remain planned.
+      <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1) and the
+      register foundation (R1) are <b>built and verified</b>; the rest of the register (R2–R5), the dashboard
+      and the assistant remain planned.
     </p>
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
-      <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
       <span class="pill warn">Cloud layers are planned, not deployed</span>
       <span class="pill ok">M1 built: many diaries per day (G18)</span>
-      <span class="pill warn">Register · dashboard · assistant: planned</span>
-      <span class="pill ok">CI split: build + unit + 4 e2e shards</span>
+      <span class="pill ok">R1 built: register foundation (G19)</span>
+      <span class="pill warn">R2–R5 · dashboard · assistant: planned</span>
+      <span class="pill ok">CI split: build + unit + 5 e2e shards</span>
       <span class="pill">Re-review fixes applied 23 Dec 2026</span>
     </div>
     <nav class="toc" aria-label="On this page">
@@ -272,13 +275,13 @@
   </p>
 
   <h2 id="map">Dependency map</h2>
-  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the two planned additions (register + dashboard, assistant) and the multi-site diary fix, which is now built.</p>
+  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (register foundation R1 built, the rest planned), the assistant (planned) and the multi-site diary fix, which is built.</p>
 
   <div class="tabs" role="tablist" aria-label="Architecture views">
     <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="graphPanel" data-graph="current">As built (today)</button>
     <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="graphPanel" data-graph="target">Cloud target (planned)</button>
     <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="graphPanel" data-graph="login">Manager login flow</button>
-    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (planned)</button>
+    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1 built)</button>
     <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (planned)</button>
     <button class="tab" role="tab" id="tab-multisite" aria-selected="false" aria-controls="graphPanel" data-graph="multisite">Multi-site fix (built)</button>
   </div>
@@ -314,6 +317,20 @@
     every bag go?”</b>. It is <b>event-driven, not daily</b>: a delivery, an issue, a transfer, a return or a count.
     Nobody has to “update stock” every evening. It is a second ledger beside the diary, not another section of the daily form.
   </p>
+
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — R1, gate G19 PASS.</b> What shipped: Dexie v4 register tables
+    (<code>stockItems</code>, <code>stockLocations</code>, <code>stockLevels</code>, <code>stockMovements</code>,
+    <code>stockCounts</code>, <code>stockBalances</code>) added additively beside reports and photos;
+    <code>app/src/register/ledger.ts</code> with the pure balance/status/variance/reversal helpers and one-transaction
+    <code>recordMovement()</code>, <code>recordTransfer()</code>, <code>reverseMovement()</code> and
+    <code>rebuildBalances()</code>; the badged, deletable sample register (<code>app/src/register/seed.ts</code>);
+    Register home (<code>#/register</code>) and item detail (<code>#/register/item/:itemId/:locationId</code>) with the
+    running ledger, add/edit item + level and opening stock; the <code>features.register</code> flag.
+    Evidence: <code>docs/evidence/G19.md</code>; tests: <code>app/e2e/g19-register.spec.ts</code> and
+    <code>app/scripts/ledger.test.ts</code>. CI adds a fifth e2e shard (<code>register</code>).
+    R2–R5, the dashboard and the assistant remain planned.</p>
+  </div>
 
   <div class="callout good">
     <p><b>The one rule:</b> <span class="inline-rule">On hand = Opening + Deliveries + Returns + Transfers in − Issues − Transfers out + Adjustments</span></p>
@@ -756,7 +773,7 @@
     grouped Home, the New report sheet, the date landing, same-site copy, the clash sheets, the pre-upgrade backup
     (<code>app/src/lib/backup.ts</code>), the dry-run script (<code>app/scripts/dry-run-v3.mjs</code>) and unit tests
     (<code>app/scripts/site-key.test.ts</code>). Evidence: <code>docs/evidence/G18.md</code>; tests: <code>app/e2e/g18-multisite.spec.ts</code>.
-    CI is split into <code>build</code>, <code>unit</code> and four parallel e2e shards (core / ui / flows / multisite).</p>
+    CI is split into <code>build</code>, <code>unit</code> and four parallel e2e shards (core / ui / flows / multisite) when M1 shipped; R1 adds a fifth shard (<code>register</code>).</p>
   </div>
 
   <h3>The exact chain in the pre-fix code (baseline <code>7bb9c78</code>)</h3>
@@ -1546,7 +1563,8 @@ Report: files changed, gate evidence, deviations.</div>
     This is the implementation order for the 23 Dec 2026 scope. It sits <b>in front of</b> the cloud phases above for the
     local features; the cloud register sync slots into P5/P7/P8 when that work starts. Each phase starts only after the
     previous gate has evidence. <b>M1 (multi-site fix) is built and G18 passes</b> (evidence: <code>docs/evidence/G18.md</code>);
-    R1–R5, A1–A2 and C1–C2 are not built yet.
+    <b>R1 (register foundation) is built and G19 passes</b> (evidence: <code>docs/evidence/G19.md</code>).
+    R2–R5, A1–A2 and C1–C2 are not built yet.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1588,8 +1606,8 @@ Report: files changed, gate evidence, deviations.</div>
           <td>S–M</td>
         </tr>
         <tr>
-          <td><b>R1 · Register foundation</b></td>
-          <td>Dexie v3 register tables, <code>register/ledger.ts</code> domain functions, sample register, Register home, item detail with running ledger, add/edit item + level, opening stock; <code>clientId</code> unique index; each movement write, its incremental balance update and <code>rebuildBalances()</code> share one Dexie transaction.</td>
+          <td><b>R1 · Register foundation</b> <span class="pill ok">built · G19 PASS</span></td>
+          <td>Dexie v4 register tables (v3 was taken by M1), <code>register/ledger.ts</code> domain functions, sample register, Register home, item detail with running ledger, add/edit item + level, opening stock; <code>clientId</code> unique index; each movement write, its incremental balance update and <code>rebuildBalances()</code> share one Dexie transaction.</td>
           <td><b>G19</b></td>
           <td>Balance identity passes property tests; no-negative and unit-lock guards hold; duplicate <code>clientId</code> rejected in the same transaction as the balance update; no movement commits without its balance row; rebuild equals incremental; sample excluded; migration intact.</td>
           <td>M</td>
@@ -1827,8 +1845,10 @@ Report: files changed, gate evidence, deviations.</div>
 
   <div class="callout good">
     <p><b>23 Dec 2026 local scope:</b> <b>M1 (multi-site fix) is built — gate G18 PASS</b> (see <a href="#multisite">Multi-site fix</a>
-    and <code>docs/evidence/G18.md</code>). Next is R1 (register foundation), then R2–R4 (register and dashboard) and A1
-    (rules assistant); these need no Cloudflare bindings, no custom domain and no repository visibility change. They can
+    and <code>docs/evidence/G18.md</code>). <b>R1 (register foundation) is built — gate G19 PASS</b>
+    (<code>docs/evidence/G19.md</code>). Next is R2 (movements, count and variance), then R3–R5 (dashboard,
+    diary link, handover) and A1 (rules assistant); these need no Cloudflare bindings, no custom domain and no
+    repository visibility change. They can
     start immediately on the current baseline, one phase per gate. A2 (on-device model adapter) is optional and starts only
     after a desktop Chrome availability spike; cloud register sync stays with the existing cloud phases. The access/RBAC +
     sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
@@ -1839,11 +1859,11 @@ Report: files changed, gate evidence, deviations.</div>
     <p>
       This file is a planning and debugging aid, not a deployment. It reflects the repository at
       <code>7bb9c78</code> (which already contains the 30 Nov 2026 fixes in <code>ae8acf6</code> and <code>393881e</code>),
-      calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix built on 23 Dec 2026</b>
-      (gate G18 PASS). The 23 Dec 2026 extension (register, dashboard, tiny assistant, multi-site fix, skills and build plan)
-      and the same-day re-review patches (access/RBAC + sync contract, status vocabulary, ledger edge cases, design
-      guardrails, later upgrades) were planned before M1 shipped; register, dashboard and assistant remain
-      <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix (gate G18 PASS) and
+      R1 register foundation (gate G19 PASS) built on 23 Dec 2026</b>. The 23 Dec 2026 extension (register, dashboard,
+      tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
+      contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
+      the rest of the register (R2–R5), dashboard and assistant remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
       Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
@@ -2227,18 +2247,18 @@ Report: files changed, gate evidence, deviations.</div>
   /* ================= 23 Dec 2026 planned scope ================= */
 
   const REGISTER = {
-    title: "Register + dashboard (planned)",
-    note: "Planned 23 Dec 2026, not built. The movement ledger is canonical; balance, variance, snippets and order lists are derived. Dashed boxes are planned. Cloud sync joins the existing P5/P7/P8 phases later.",
+    title: "Register + dashboard (R1 built · R2+ planned)",
+    note: "R1 (register foundation) built 23 Dec 2026 — gate G19 PASS: register tables (Dexie v4), ledger logic, guards, sample register, Register home and item detail. Movement/count sheets, dashboard, assistant and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
     cols: ["screen", "logic", "ledger", "runtime", "api", "store"],
     nodes: [
-      n("regHome", "Register home", "locations · item cards · − / +", "screen", 0, 0, {
-        risk: 2, planned: true, files: ["new app/src/register/RegisterHome.tsx"],
-        desc: "Location chips, recent/pinned items and a card per item with on-hand, unit, status pill and big Issue / Delivery buttons. Opens from Home or a bottom tab.",
+      n("regHome", "Register home", "locations · item cards · status", "screen", 0, 0, {
+        risk: 2, files: ["app/src/register/RegisterHome.tsx"],
+        desc: "Location chips, one row per item at a location with on-hand, unit, status pill and Sample badge; opens from Home. The big Issue / Delivery buttons and recent/pinned ordering arrive with R2.",
         failure: "If the balance is computed in this component instead of the ledger module, the dashboard and report drift from the item card."
       }),
-      n("itemDetail", "Item detail", "running ledger · levels · variance", "screen", 0, 1, {
-        planned: true, files: ["new app/src/register/ItemDetail.tsx"],
-        desc: "One item at one location: on-hand, reorder level, order-up-to, supplier, running movement list with in/out/balance, posted counts and reversals.",
+      n("itemDetail", "Item detail", "running ledger · levels · opening", "screen", 0, 1, {
+        files: ["app/src/register/ItemDetail.tsx"],
+        desc: "One item at one location: on-hand, reorder level, order-up-to, supplier, running movement list with in/out/balance, opening stock and edit item + level. Posted counts and reversal buttons arrive with R2.",
         failure: "An edit button on a movement row would break the append-only rule; only Reverse is allowed."
       }),
       n("moveSheet", "Quick movement sheet", "Delivery · Issue · Return · Transfer · Adjust", "screen", 0, 2, {
@@ -2273,7 +2293,7 @@ Report: files changed, gate evidence, deviations.</div>
       }),
 
       n("ledgerLogic", "register/ledger.ts", "balance · status · variance · guards", "logic", 1, 0, {
-        risk: 3, planned: true, files: ["new app/src/register/ledger.ts"],
+        risk: 3, files: ["app/src/register/ledger.ts"],
         desc: "Pure domain functions: movement sign, balance, status (out/low/ok), order suggestion, variance, reversal, slot guard, rebuildBalances. The only place stock arithmetic lives.",
         failure: "Two implementations of the balance formula is the single most likely register bug; keep it pure and tested."
       }),
@@ -2288,7 +2308,7 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "Including sample items or items without a reorder level pollutes the supplier message."
       }),
       n("guards", "Domain guards", "no negative · unit lock · slot guard", "logic", 1, 3, {
-        risk: 3, planned: true, files: ["new app/src/register/ledger.ts", "app/src/db.ts"],
+        risk: 3, files: ["app/src/register/ledger.ts", "app/src/db.ts"],
         desc: "Rejects issues above on-hand, locks the unit after first movement, keeps transfers atomic, requires reasons, and checks (siteKey, date, shift) inside a transaction.",
         failure: "A guard that lives only in the form is bypassed by undo, sync replay or a second tab."
       }),
@@ -2298,18 +2318,18 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "Guessing an item or quantity without asking is worse than doing nothing; low confidence must ask."
       }),
       n("sampleReg", "Sample register", "badged · deletable", "logic", 1, 5, {
-        planned: true, files: ["new app/src/register/seed.ts"],
+        files: ["app/src/register/seed.ts"],
         desc: "A small sample location and items (including Cement at 10 bags, low) so the dashboard has something to show on first run. Clearly badged SAMPLE; excluded from real totals once deleted.",
         failure: "Sample cement appearing in a real order list would be embarrassing; filter by isSample."
       }),
 
-      n("dexieReg", "Dexie v3 register tables", "items · locations · levels · movements · counts · balances", "ledger", 2, 0, {
-        risk: 3, planned: true, files: ["app/src/db.ts", "new app/src/register/db.ts"],
-        desc: "Six tables added in one version bump beside reports and photos. Movements and counts are append-only; balances is a rebuildable cache.",
-        failure: "A bad upgrade or missing index blocks the app at boot; test from a real v2 fixture with reports and photos."
+      n("dexieReg", "Dexie v4 register tables", "items · locations · levels · movements · counts · balances", "ledger", 2, 0, {
+        risk: 3, files: ["app/src/db.ts", "app/src/register/types.ts"],
+        desc: "Six tables added in one additive version bump (v4; v3 was the multi-site fix) beside reports and photos. Movements and counts are append-only; balances is a rebuildable cache.",
+        failure: "A bad upgrade or missing index blocks the app at boot; test from a real v3 fixture with reports and photos."
       }),
       n("balances", "stockBalances (derived)", "rebuildable cache", "ledger", 2, 1, {
-        risk: 2, planned: true, files: ["new app/src/register/ledger.ts"],
+        risk: 2, files: ["app/src/register/ledger.ts"],
         desc: "Per item + location on-hand, updated in the same transaction as each movement. rebuildBalances() must produce the same rows from stockMovements alone.",
         failure: "If the cache and ledger disagree, the dashboard lies. Rebuild test and a repair action on boot cover it."
       }),
