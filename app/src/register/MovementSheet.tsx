@@ -55,6 +55,7 @@ export function MovementSheet({
   onHand,
   locations,
   reportId,
+  initialQty,
 }: {
   opened: boolean;
   onClosed: () => void;
@@ -64,6 +65,7 @@ export function MovementSheet({
   onHand: number;
   locations: StockLocation[];
   reportId?: string;
+  initialQty?: number;
 }) {
   const [qty, setQty] = useState("");
   const [mode, setMode] = useState<"chips" | "pad">("chips");
@@ -84,7 +86,7 @@ export function MovementSheet({
 
   useEffect(() => {
     if (!opened) return;
-    setQty("");
+    setQty(initialQty && initialQty > 0 ? String(initialQty) : "");
     setMode("chips");
     setDate(todayISO());
     setReference("");
@@ -96,7 +98,7 @@ export function MovementSheet({
     setDetailsOpen(false);
     setError(null);
     setBusy(false);
-  }, [opened, type, item.id, location.id]);
+  }, [opened, type, item.id, location.id, initialQty]);
 
   const copy = COPY[type];
   const numericQty = Number(qty);
@@ -248,6 +250,15 @@ export function MovementSheet({
       <p className="text-sm mb-3" style={{ color: "var(--muted)" }}>
         {location.name} · {fmtQty(onHand)} {item.unit} on hand
       </p>
+      {reportId && (
+        <p
+          className="text-sm mb-3"
+          data-testid="move-linked-note"
+          style={{ color: "var(--muted)" }}
+        >
+          Linked to this diary report. Saving issues stock; the diary row stays as written.
+        </p>
+      )}
 
       <div className="flex flex-col gap-3">
         {type === "transfer" && (

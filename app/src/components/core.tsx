@@ -471,8 +471,8 @@ export function QtyStepper({
       >
         <span key={qty} className="roll">
           {fmtVal(qty)}
-        </span>
-        <span className="text-xs opacity-70 ml-1">{unitsLabel(unit)}</span>
+        </span>{" "}
+        <span className="text-xs opacity-70">{unitsLabel(unit)}</span>
       </button>
       <div className="flex gap-2">
         {button("+1", "Increase by 1", 1)}

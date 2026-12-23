@@ -109,6 +109,9 @@ jobs:
           - shard: dashboard
             specs: >-
               e2e/g21-dashboard.spec.ts
+          - shard: diarylink
+            specs: >-
+              e2e/g22-diary-link.spec.ts
     defaults:
       run:
         working-directory: app

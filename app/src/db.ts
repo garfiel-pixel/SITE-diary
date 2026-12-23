@@ -33,6 +33,9 @@ export interface MaterialRow {
   name: string;
   qty: number;
   unit: Unit;
+  /** Stock item this diary row was matched to when it was added (R4). The
+      row stays a diary note; the link only offers “Take from stock”. */
+  stockItemId?: string;
 }
 export interface WorkforcePerson {
   id: string;

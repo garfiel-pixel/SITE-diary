@@ -45,6 +45,9 @@ import { tick } from "../lib/haptics";
 import { SheetWrap } from "../components/SheetWrap";
 import { RadioChips, type RadioChipOption } from "../components/RadioChips";
 import { withTransition } from "../lib/vt";
+import { MovementSheet } from "../register/MovementSheet";
+import type { StockItem, StockLocation } from "../register/types";
+import { matchStockItem, pickLocation, issueStatusText } from "./stockLink";
 
 /* ---- label maps (single definition) ---- */
 const SHIFT_OPTIONS: readonly RadioChipOption<Shift>[] = [
@@ -532,6 +535,11 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
   const [carryWip, setCarryWip] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [otherSheet, setOtherSheet] = useState<null | "equipment" | "material" | "visitor">(null);
+  const [takeStock, setTakeStock] = useState<{
+    item: StockItem;
+    location: StockLocation;
+    qty?: number;
+  } | null>(null);
   const [jumpOpen, setJumpOpen] = useState(false);
   const savedTimer = useRef<number | undefined>(undefined);
   const deletingRef = useRef(false);
@@ -772,6 +780,62 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
   const recMemo = useLiveQuery(() => db.memo.where("kind").equals("recordedby").toArray(), []);
   const peopleMemo = useLiveQuery(() => db.memo.where("kind").equals("person").toArray(), []);
 
+  /* ---- stock link (R4): read-only queries, no writes from the diary ---- */
+  const stockItems = useLiveQuery(() => db.stockItems.toArray(), []);
+  const stockLocations = useLiveQuery(() => db.stockLocations.toArray(), []);
+  const stockBalances = useLiveQuery(() => db.stockBalances.toArray(), []);
+  const linkedMovements = useLiveQuery(async () => {
+    if (!r) return [];
+    const linked = await db.stockMovements.where("reportId").equals(r.id).toArray();
+    if (linked.length === 0) return linked;
+    // Reversals do not carry reportId; fetch them by the issue they reverse.
+    const reversals = await db.stockMovements
+      .where("reversesId")
+      .anyOf(linked.map((m) => m.id))
+      .toArray();
+    return [...linked, ...reversals];
+  }, [r?.id]);
+  const stockLinkFor = (m: MaterialRow) => {
+    const item = matchStockItem(m, stockItems ?? []);
+    if (!item) return null;
+    const location = pickLocation(stockLocations ?? [], r?.siteKey);
+    const status = r ? issueStatusText(linkedMovements ?? [], item.id, r.id) : null;
+    return { item, location, status };
+  };
+  const balanceFor = (itemId: string, locationId: string) =>
+    (stockBalances ?? []).find(
+      (b) => b.itemId === itemId && b.locationId === locationId
+    )?.onHand ?? 0;
+  const renderStockLink = (m: MaterialRow) => {
+    const link = stockLinkFor(m);
+    if (!link) return null;
+    return (
+      <div className="flex items-center gap-2 flex-wrap mt-2">
+        {link.location && (
+          <button
+            type="button"
+            className="chip"
+            data-testid={`mat-take-${m.id}`}
+            onClick={() =>
+              setTakeStock({
+                item: link.item,
+                location: link.location!,
+                qty: m.qty > 0 ? m.qty : undefined,
+              })
+            }
+          >
+            Take from stock
+          </button>
+        )}
+        {link.status && (
+          <span className="text-sm" data-testid={`mat-stock-status-${m.id}`}>
+            {link.status}
+          </span>
+        )}
+      </div>
+    );
+  };
+
   const ranked = (memo: MemoRow[] | undefined): string[] =>
     (memo ?? [])
       .slice()
@@ -838,6 +902,8 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
   const addMaterialRow = (name: string, unit?: Unit) => {
     const meta = metaOf(matMemo, name);
     const seedUnit = SEED.materials.find((m) => m.name === name)?.unit;
+    const rowUnit = unit ?? (meta.unit as Unit) ?? seedUnit ?? "loads";
+    const match = matchStockItem({ name, unit: rowUnit }, stockItems ?? []);
     update((old) => ({
       materials: [
         ...old.materials,
@@ -845,7 +911,8 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
           id: crypto.randomUUID(),
           name,
           qty: meta.qty ?? 0,
-          unit: unit ?? (meta.unit as Unit) ?? seedUnit ?? "loads",
+          unit: rowUnit,
+          ...(match ? { stockItemId: match.id } : {}),
         },
       ],
     }));
@@ -1525,6 +1592,7 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
                     }))
                   }
                 />
+                {renderStockLink(m)}
               </div>
             ))}
           </div>
@@ -1912,6 +1980,21 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
           </>
         )}
       </SheetWrap>
+
+      {/* ===== Take from stock: Issue sheet pre-linked to this diary ===== */}
+      {takeStock && (
+        <MovementSheet
+          opened
+          onClosed={() => setTakeStock(null)}
+          type="issue"
+          item={takeStock.item}
+          location={takeStock.location}
+          onHand={balanceFor(takeStock.item.id, takeStock.location.id)}
+          locations={(stockLocations ?? []).filter((l) => l.active)}
+          reportId={r?.id}
+          initialQty={takeStock.qty}
+        />
+      )}
 
       {/* ===== Other… sheets ===== */}
       <OtherSheet

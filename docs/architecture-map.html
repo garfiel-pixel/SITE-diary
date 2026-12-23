@@ -223,13 +223,13 @@
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
       Extended 23 Dec 2026 with the plan for the stock <b>register</b>, the <b>dashboard</b>, a tiny
       <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1), the
-      register foundation (R1), the movement/count/variance flows (R2) and the dashboard (R3) are
-      <b>built and verified</b>; the rest of the register (R4–R5) and the assistant remain planned.
+      register foundation (R1), the movement/count/variance flows (R2), the dashboard (R3) and the diary ↔ register link (R4) are
+      <b>built and verified</b>; the rest of the register (R5) and the assistant remain planned.
     </p>
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
@@ -238,8 +238,9 @@
       <span class="pill ok">R1 built: register foundation (G19)</span>
       <span class="pill ok">R2 built: movements, count, variance (G20)</span>
       <span class="pill ok">R3 built: dashboard + order list (G21)</span>
-      <span class="pill warn">R4–R5 · assistant: planned</span>
-      <span class="pill ok">CI split: build + unit + 6 e2e shards</span>
+      <span class="pill ok">R4 built: diary ↔ register link (G22)</span>
+      <span class="pill warn">R5 · assistant: planned</span>
+      <span class="pill ok">CI split: build + unit + 7 e2e shards</span>
       <span class="pill">Re-review fixes applied 23 Dec 2026</span>
     </div>
     <nav class="toc" aria-label="On this page">
@@ -277,13 +278,13 @@
   </p>
 
   <h2 id="map">Dependency map</h2>
-  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R3 built, R4–R5 planned), the assistant (planned) and the multi-site diary fix, which is built.</p>
+  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R4 built, R5 planned), the assistant (planned) and the multi-site diary fix, which is built.</p>
 
   <div class="tabs" role="tablist" aria-label="Architecture views">
     <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="graphPanel" data-graph="current">As built (today)</button>
     <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="graphPanel" data-graph="target">Cloud target (planned)</button>
     <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="graphPanel" data-graph="login">Manager login flow</button>
-    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1–R3 built)</button>
+    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1–R4 built)</button>
     <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (planned)</button>
     <button class="tab" role="tab" id="tab-multisite" aria-selected="false" aria-controls="graphPanel" data-graph="multisite">Multi-site fix (built)</button>
   </div>
@@ -357,7 +358,21 @@
     keeps it current with no refresh; empty and offline states; <code>features.dashboard = true</code>.
     Evidence: <code>docs/evidence/G21.md</code>; tests: <code>app/e2e/g21-dashboard.spec.ts</code> and
     <code>app/scripts/selectors.test.ts</code>. CI adds a sixth e2e shard (<code>dashboard</code>).
-    R4–R5 and the assistant remain planned.</p>
+    R4–R5 and the assistant remained planned at that gate.</p>
+  </div>
+
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — R4, gate G22 PASS.</b> What shipped: <code>app/src/diary/stockLink.ts</code>
+    (match by <code>stockItemId</code> or name + unit, location preference by <code>siteKey</code>, issued /
+    reversed status line); a 56 px <b>Take from stock</b> chip on matching diary material rows
+    (<code>app/src/diary/DiaryScreen.tsx</code>) that opens the shared Issue sheet with <code>reportId</code>
+    and the row quantity pre-filled (<code>initialQty</code>, linked note); saving writes one issue movement
+    carrying <code>reportId</code>; cancelling writes nothing; the diary has no ledger write path, so saving
+    the diary alone never moves stock; reversing the issue restores stock and flips the row to
+    “Issue reversed — stock restored” while the diary text stays as written. Evidence:
+    <code>docs/evidence/G22.md</code>; tests: <code>app/e2e/g22-diary-link.spec.ts</code> and
+    <code>app/scripts/stock-link.test.ts</code>. CI adds a seventh e2e shard (<code>diarylink</code>).
+    R5 and the assistant remain planned.</p>
   </div>
   </div>
 
@@ -1594,8 +1609,9 @@ Report: files changed, gate evidence, deviations.</div>
     previous gate has evidence. <b>M1 (multi-site fix) is built and G18 passes</b> (evidence: <code>docs/evidence/G18.md</code>);
     <b>R1 (register foundation) is built and G19 passes</b> (evidence: <code>docs/evidence/G19.md</code>);
     <b>R2 (movements, count and variance) is built and G20 passes</b> (evidence: <code>docs/evidence/G20.md</code>);
-    <b>R3 (dashboard and order list) is built and G21 passes</b> (evidence: <code>docs/evidence/G21.md</code>).
-    R4–R5, A1–A2 and C1–C2 are not built yet.
+    <b>R3 (dashboard and order list) is built and G21 passes</b> (evidence: <code>docs/evidence/G21.md</code>);
+    <b>R4 (diary ↔ register link) is built and G22 passes</b> (evidence: <code>docs/evidence/G22.md</code>).
+    R5, A1–A2 and C1–C2 are not built yet.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1658,10 +1674,10 @@ Report: files changed, gate evidence, deviations.</div>
           <td>S–M</td>
         </tr>
         <tr>
-          <td><b>R4 · Diary ↔ register link</b></td>
-          <td>“Take from stock” chip on matching diary material rows; Issue sheet pre-linked with <code>reportId</code>.</td>
+          <td><b>R4 · Diary ↔ register link</b> <span class="pill ok">built · G22 PASS</span></td>
+          <td>“Take from stock” chip on matching diary material rows; Issue sheet pre-linked with <code>reportId</code> and the row quantity; status line flips when the issue is reversed.</td>
           <td><b>G22</b></td>
-          <td>Link never auto-deducts; saving issue records <code>reportId</code>; unmatched rows stay plain diary notes.</td>
+          <td>Link never auto-deducts; saving issue records <code>reportId</code>; unmatched rows stay plain diary notes; cancel changes nothing; a reversed issue clears the stock effect but keeps the diary text.</td>
           <td>S</td>
         </tr>
         <tr>
@@ -1879,7 +1895,8 @@ Report: files changed, gate evidence, deviations.</div>
     and <code>docs/evidence/G18.md</code>). <b>R1 (register foundation) is built — gate G19 PASS</b>
     (<code>docs/evidence/G19.md</code>). <b>R2 (movements, count and variance) is built — gate G20 PASS</b>
     (<code>docs/evidence/G20.md</code>). <b>R3 (dashboard and order list) is built — gate G21 PASS</b>
-    (<code>docs/evidence/G21.md</code>). Next is R4 (diary ↔ register link), then R5 (handover) and A1
+    (<code>docs/evidence/G21.md</code>). <b>R4 (diary ↔ register link) is built — gate G22 PASS</b>
+    (<code>docs/evidence/G22.md</code>). Next is R5 (handover &amp; recovery), then A1
     (rules assistant); these need no Cloudflare bindings, no custom domain and no
     repository visibility change. They can
     start immediately on the current baseline, one phase per gate. A2 (on-device model adapter) is optional and starts only
@@ -1893,12 +1910,12 @@ Report: files changed, gate evidence, deviations.</div>
       This file is a planning and debugging aid, not a deployment. It reflects the repository at
       <code>7bb9c78</code> (which already contains the 30 Nov 2026 fixes in <code>ae8acf6</code> and <code>393881e</code>),
       calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix (gate G18 PASS),
-      R1 register foundation (gate G19 PASS), R2 movements/count/variance (gate G20 PASS) and R3 dashboard + order list
-      (gate G21 PASS) built on 23 Dec 2026</b>.
+      R1 register foundation (gate G19 PASS), R2 movements/count/variance (gate G20 PASS), R3 dashboard + order list
+      (gate G21 PASS) and R4 diary ↔ register link (gate G22 PASS) built on 23 Dec 2026</b>.
       The 23 Dec 2026 extension (register, dashboard,
       tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
       contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
-      the rest of the register (R4–R5) and the assistant remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      the rest of the register (R5) and the assistant remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
       Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
@@ -2282,8 +2299,8 @@ Report: files changed, gate evidence, deviations.</div>
   /* ================= 23 Dec 2026 planned scope ================= */
 
   const REGISTER = {
-    title: "Register + dashboard (R1–R3 built · R4+ planned)",
-    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20) and R3 (dashboard and order list, gate G21) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share and the 14-day variance window. Diary link, handover, assistant and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
+    title: "Register + dashboard (R1–R4 built · R5+ planned)",
+    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20), R3 (dashboard and order list, gate G21) and R4 (diary ↔ register link, gate G22) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share, the 14-day variance window, and the Take from stock diary link (stockLink.ts + MovementSheet reportId/initialQty) with its issued/reversed status line. Handover, assistant and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
     cols: ["screen", "logic", "ledger", "runtime", "api", "store"],
     nodes: [
       n("regHome", "Register home", "locations · item cards · status", "screen", 0, 0, {
@@ -2298,7 +2315,7 @@ Report: files changed, gate evidence, deviations.</div>
       }),
       n("moveSheet", "Quick movement sheet", "Delivery · Issue · Return · Transfer · Adjust", "screen", 0, 2, {
         risk: 2, files: ["app/src/register/MovementSheet.tsx"],
-        desc: "The main recording surface (R2). Type is chosen by the button that opened it; qty uses chips (1/5/10/40) or a 56 px number pad; today is the default date; reference and note sit behind a details toggle. The Save button states the result and a 6 s undo snackbar follows.",
+        desc: "The main recording surface (R2). Type is chosen by the button that opened it; qty uses chips (1/5/10/40) or a 56 px number pad; today is the default date; reference and note sit behind a details toggle. The Save button states the result and a 6 s undo snackbar follows. R4: accepts reportId and initialQty so a diary material row can pre-link an Issue.",
         failure: "Too many required fields or a slow save makes people stop recording; the common path must stay three taps with no typing."
       }),
       n("countSheet", "Stock count sheet", "system vs counted · variance reason", "screen", 0, 3, {
@@ -2321,10 +2338,10 @@ Report: files changed, gate evidence, deviations.</div>
         desc: "Opened from Register, Diary or Overview. L0 actions are deterministic buttons; L1 note-to-draft and tidy-notes appear only when the adapter reports available.",
         failure: "A model call in the render path or an auto-save would make the assistant slow and untrustworthy."
       }),
-      n("diaryMaterials", "Diary materials", "one-tap issue link (R4)", "screen", 0, 7, {
-        planned: true, files: ["app/src/diary/DiaryScreen.tsx"],
-        desc: "A material row that matches a stock item gets a “Take from stock” chip which opens the Issue sheet with reportId pre-linked. Nothing is deducted automatically.",
-        failure: "Matching by free-text name instead of item id would deduct the wrong product."
+      n("diaryMaterials", "Diary materials", "Take from stock · reportId link", "screen", 0, 7, {
+        files: ["app/src/diary/DiaryScreen.tsx", "app/src/diary/stockLink.ts"],
+        desc: "R4: a material row that matches an active stock item (stockItemId, or name + unit for older rows) shows a 56 px Take from stock chip which opens the shared Issue sheet with reportId and the row quantity pre-filled. The diary never writes the ledger; reversing the linked issue restores stock and flips the row status while the diary text stays.",
+        failure: "Matching by free-text name instead of item id would deduct the wrong product; a diary save that touches stock would double-count the same delivery."
       }),
 
       n("ledgerLogic", "register/ledger.ts", "balance · status · variance · guards", "logic", 1, 0, {

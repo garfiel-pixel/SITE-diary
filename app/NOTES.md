@@ -1,5 +1,47 @@
 # NOTES — assumptions, verification and scope
 
+## Diary ↔ register link — implemented 23 Dec 2026 (R4, gate G22)
+
+A diary material row can now take stock from the register without the diary ever
+writing to the stock ledger:
+
+- **Link helpers (`src/diary/stockLink.ts`):** pure functions with explicit `.ts` imports.
+  `matchStockItem` matches an active stock item by `stockItemId` (stored on the row when it
+  was added) or, for rows written before R4, by name + unit (case-insensitive). A different
+  unit, an unknown name or a deactivated item leaves the row as a plain diary note with no
+  chip. `pickLocation` prefers the active stock location sharing the diary's `siteKey` (real
+  before sample), then the first real location, then any active location; the Issue sheet
+  always names the location it will take from. `issueStatusText` returns the one-line status
+  for movements linked to the report.
+- **Diary screen (`src/diary/DiaryScreen.tsx`):** `MaterialRow` gains an optional
+  `stockItemId` (additive, no Dexie version bump). A matching row shows a 56 px **Take from
+  stock** chip (`mat-take-<rowId>`) that opens the shared `MovementSheet` in Issue mode with
+  `reportId` and the row's quantity pre-filled (`initialQty`); the sheet shows a “Linked to
+  this diary report” line. Cancel/close writes nothing. Saving writes one `issue` movement
+  carrying `reportId`; the diary row is never edited. `mat-stock-status-<rowId>` shows
+  `Issued N unit from stock`, or `Issue reversed — stock restored` once the linked issue is
+  reversed (reversals are fetched by `reversesId` because they do not carry `reportId`).
+  The diary imports no ledger write function and never writes the stock tables — saving the
+  diary alone never moves stock.
+- **MovementSheet (`src/register/MovementSheet.tsx`):** optional `initialQty` pre-fills the
+  amount; `reportId` already flowed into `recordMovement` since R2. A linked sheet explains
+  that saving issues stock while the diary row stays as written.
+- **Small a11y fix:** `QtyStepper` in `src/components/core.tsx` now has a literal space
+  between the number and unit spans so the visible text (“10 bags”) is part of its
+  accessible name (`Quantity 10 bags — open numpad`), which axe flagged once a materials row
+  was scanned.
+- **Not in R4:** handover and recovery (R5, G25); assistant (A1/A2).
+- **Tests:** `scripts/stock-link.test.ts` adds three G22 unit tests (matching by id and
+  name + unit, location preference, issued/reversed status). `e2e/g22-diary-link.spec.ts`
+  adds two Playwright tests (chip on matching rows only, unit change hides it, cancel
+  changes nothing, diary save never moves stock, save writes `reportId`, reversal restores
+  stock and keeps the diary text; unit run, static check that the diary has no ledger
+  writes, axe on the diary materials section and linked sheet light/dark, 56 px chip). CI
+  adds a seventh e2e shard `diarylink`; `verify.mjs` `gateOrder` includes G22.
+
+**Verified 23 Dec 2026:** G22 (2 Playwright tests + 17 unit tests) passes; full
+`npm run verify` exits 0 with G0–G22 PASS; see `docs/evidence/G22.md`.
+
 ## Dashboard and order list — implemented 23 Dec 2026 (R3, gate G21)
 
 The stock register now has a one-screen dashboard and a copyable order list:
