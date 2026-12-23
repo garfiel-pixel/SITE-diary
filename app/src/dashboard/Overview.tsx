@@ -4,7 +4,7 @@
    never computes stock arithmetic or formats its own stock wording. */
 import { useCallback, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CONFIG, assistantEnabled } from "../config";
+import { assistantEnabled } from "../config";
 import { db, todayISO, type Report } from "../db";
 import type {
   StockBalance,
@@ -440,7 +440,7 @@ export function Overview() {
             >
               Variance report
             </button>
-            {assistantEnabled(CONFIG.features.assistant) && (
+            {assistantEnabled() && (
               <button
                 type="button"
                 className="chip"

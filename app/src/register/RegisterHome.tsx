@@ -4,7 +4,7 @@
    status from register/ledger.ts). */
 import { useCallback, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CONFIG, assistantEnabled } from "../config";
+import { assistantEnabled } from "../config";
 import { AssistantSheet } from "../assistant/AssistantSheet";
 import { db } from "../db";
 import type { StockBalance, StockItem, StockLevel, StockLocation } from "./types";
@@ -197,7 +197,7 @@ export function RegisterHome() {
         >
           Handover &amp; recovery
         </button>
-        {assistantEnabled(CONFIG.features.assistant) && (
+        {assistantEnabled() && (
           <button
             type="button"
             className="chip"

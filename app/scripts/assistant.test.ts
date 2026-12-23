@@ -238,7 +238,8 @@ test("G23 flag — assistant is on as rules and off hides the entry points", () 
   assert.equal(assistantEnabled("on-device"), true);
   assert.equal(assistantEnabled(), true);
 
-  // Every entry point is gated by assistantEnabled(CONFIG.features.assistant).
+  // Every entry point is gated by assistantEnabled() (runtime flag, default
+  // "rules" from CONFIG).
   const srcDir = path.resolve(process.cwd(), "src");
   for (const rel of [
     "register/RegisterHome.tsx",
@@ -246,26 +247,43 @@ test("G23 flag — assistant is on as rules and off hides the entry points", () 
     "diary/DiaryScreen.tsx",
   ]) {
     const src = fs.readFileSync(path.join(srcDir, rel), "utf8");
-    assert.match(src, /assistantEnabled\(CONFIG\.features\.assistant\)/, rel);
+    assert.match(src, /assistantEnabled\(\)/, rel);
+    assert.doesNotMatch(src, /assistantEnabled\(CONFIG\.features\.assistant\)/, rel);
     assert.match(src, /<AssistantSheet\b/, rel);
   }
+  const cfg = fs.readFileSync(path.join(srcDir, "config.ts"), "utf8");
+  assert.match(cfg, /export function assistantMode\(\): AssistantMode/);
+  assert.match(cfg, /assistantEnabled\(mode: AssistantMode = assistantMode\(\)\)/);
 });
 
-test("G23 rules build — no model API referenced anywhere in src", () => {
+test("G23 rules build — the model API lives only in the lazy adapter (A2)", () => {
   const srcDir = path.resolve(process.cwd(), "src");
   const walk = (dir: string): string[] =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
       const full = path.join(dir, e.name);
       return e.isDirectory() ? walk(full) : [full];
     });
+  const modelApi = /LanguageModel|languageModel|ai\.languageModel|responseConstraint/;
   const offenders = walk(srcDir)
     .filter((f) => /\.(ts|tsx)$/.test(f))
-    .filter((f) => /LanguageModel|languageModel|ai\.languageModel|responseConstraint/.test(fs.readFileSync(f, "utf8")))
-    .map((f) => path.relative(srcDir, f));
-  assert.deepEqual(offenders, []);
+    .filter((f) => modelApi.test(fs.readFileSync(f, "utf8")))
+    .map((f) => path.relative(srcDir, f).replace(/\\/g, "/"));
+  // A2: the adapter is the single, lazily imported owner of the Prompt API.
+  assert.deepEqual(offenders, ["assistant/model.ts"]);
 
-  // The sheet and router never touch Dexie writes or the network.
+  // No file statically imports the adapter; the sheet loads it with import().
+  const staticImporters = walk(srcDir)
+    .filter((f) => /\.(ts|tsx)$/.test(f))
+    .filter((f) =>
+      /from\s+["'][^"']*\/model(?:\.ts)?["']/.test(fs.readFileSync(f, "utf8"))
+    )
+    .map((f) => path.relative(srcDir, f));
+  assert.deepEqual(staticImporters, []);
   const sheet = fs.readFileSync(path.join(srcDir, "assistant", "AssistantSheet.tsx"), "utf8");
+  assert.equal((sheet.match(/void import\("\.\/model"\)/g) ?? []).length, 1);
+
+  // The sheet and router never touch the network; the sheet writes only
+  // through recordMovement on Confirm (see scripts/assistant-model.test.ts).
   const router = fs.readFileSync(path.join(srcDir, "assistant", "router.ts"), "utf8");
   assert.doesNotMatch(sheet, /fetch\(|XMLHttpRequest|WebSocket|\.put\(|\.add\(|\.delete\(|\.update\(/);
   assert.doesNotMatch(router, /fetch\(|XMLHttpRequest|WebSocket|Date\.now|Math\.random/);

@@ -32,11 +32,23 @@ export const CONFIG = {
 
 export type AssistantMode = "off" | "rules" | "on-device";
 
+/** Optional runtime override of features.assistant (field testing / kill
+ *  switch without a rebuild). Only the three known values are accepted. */
+export const ASSISTANT_FLAG_KEY = "pavecon.assistant.mode";
+
+export function assistantMode(): AssistantMode {
+  try {
+    const raw = globalThis.localStorage?.getItem(ASSISTANT_FLAG_KEY);
+    if (raw === "off" || raw === "rules" || raw === "on-device") return raw;
+  } catch {
+    /* storage unavailable: use the compiled flag */
+  }
+  return CONFIG.features.assistant;
+}
+
 /** Entry points and sheets call this so switching the flag to "off" hides
  *  every assistant control immediately (kill switch). */
-export function assistantEnabled(
-  mode: AssistantMode = CONFIG.features.assistant
-): boolean {
+export function assistantEnabled(mode: AssistantMode = assistantMode()): boolean {
   return mode !== "off";
 }
 

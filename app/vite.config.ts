@@ -14,6 +14,9 @@ export default defineConfig({
         chunkFileNames: (chunk) => {
           if (chunk.name === "build") return "assets/pdf-builder.js";
           if (chunk.name === "pdfmake") return "assets/pdfmake.js";
+          /* The on-device model adapter stays a separate, hash-named lazy
+             chunk: fetched only when the assistant flag is "on-device". */
+          if (chunk.name === "model") return "assets/assistant-model-[hash].js";
           return "assets/[name]-[hash].js";
         },
       },
@@ -62,6 +65,10 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,css,html,woff2,woff,jpg,png,svg,webmanifest}",
         ],
+        /* The optional on-device model adapter is never precached: the
+           rules build never downloads it and it is not part of the offline
+           shell. It loads on demand only when the flag is "on-device". */
+        globIgnores: ["**/assistant-model-*.js"],
         navigateFallback: "/index.html",
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // pdfmake chunk

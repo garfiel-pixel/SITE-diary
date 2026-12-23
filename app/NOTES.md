@@ -1,9 +1,77 @@
 # NOTES — assumptions, verification and scope
 
+## On-device model adapter — implemented 23 Dec 2026 (A2, gate G24)
+
+The assistant keeps its rules-only default (L0); the optional on-device model path (L1) now exists
+behind `features.assistant = "on-device"` and a runtime probe.
+
+- **Adapter (`src/assistant/model.ts`, lazy, the only module that touches `LanguageModel`):**
+  `probe()` maps `LanguageModel.availability(SESSION_OPTIONS)` to `available | downloadable |
+  downloading | unavailable` (no API, unknown answer or throw → `unavailable`); `prepare()` creates
+  the session on a user gesture with `monitor` + `downloadprogress` and keeps one shared session;
+  `tidy`, `summarise` and `draftMovement` prompt with `responseConstraint: MOVEMENT_SCHEMA` (JSON
+  schema for type/item/qty/unit/location); 20 s timeout, external abort, idle destroy; `ModelError`
+  codes `unavailable | empty | timeout | aborted | failed`. Input text is trimmed and capped at 1000
+  chars before the prompt wrapper is built. No UA, version, memory or GPU checks.
+- **Guard (`src/assistant/guard.ts`, pure):** `modelEnabled(mode)` is true only for `"on-device"`;
+  `canOfferModel`; `MAX_INPUT_CHARS = 1000`; `MODEL_TIMEOUT_MS = 20_000`; `DRAFT_LABEL = "Draft from
+  assistant"`; `fallbackMessage(code)`.
+- **Validation (`src/assistant/validate.ts`, pure):** shape; type receipt/issue/return; positive
+  quantity ≤ 1,000,000 that appears in the note (`numbersInNote`); item and location must match an
+  active catalogue row (case-insensitive); optional unit must equal the item’s unit; `parseMovementDraft`
+  and `draftFailText`. Extra keys are ignored; nothing is guessed or auto-corrected.
+- **Rules fallback (`src/assistant/draft.ts`, pure):** `parseNoteDraft` understands fixed patterns
+  only (`+40 cement Site X`, `−5 bags cement at Site X`, `received 40 bags of cement at Site X`,
+  `issued 4 pcs Blocks to Yard`, `returned 2 bags cement from Site X`) and returns a validated draft;
+  anything else is `unclear`. **Context (`src/assistant/context.ts`, pure):** `capInput`,
+  `buildMinimalCatalogue` (active names + units only).
+- **Confirm card (`src/assistant/ConfirmDraft.tsx`):** “Draft from assistant” label, view (Type,
+  Item, Quantity, Location) and Edit mode (type/item/qty/location), `Confirm & save` (accent) and
+  `Discard`. Nothing reaches Dexie until Confirm; Discard leaves no trace.
+- **Sheet (`src/assistant/AssistantSheet.tsx`):** on open, only when the flag is `"on-device"`, the
+  sheet dynamically imports `./model` and probes. `downloadable`/`downloading` show “Download
+  on-device model” / “Finish download” with `Downloading… N%`; `available` shows the L1 block
+  (note textarea, Tidy notes, Summarise today, Log from a note, text draft card with Before/After or
+  Summary, “Use this text” in the diary or “Copy text” elsewhere, Discard, ConfirmDraft, status and
+  error lines). Mode line reads “On-device · offline” only when the probe is available, otherwise
+  “Rules · offline”. Closing aborts a running call, destroys the session and resets all state. A
+  valid model draft says “Draft from the on-device model — check it before saving.”; a failed or
+  invalid model answer falls back to the fixed-pattern draft (“Draft made from a fixed pattern —
+  check it before saving.”, or “The model took too long — draft made from a fixed pattern instead.”);
+  if the rules cannot read it either, the model’s reason plus “Couldn't read that note — use Add
+  movement in the register.” is shown. Confirming an issue the ledger refuses shows “Not enough
+  stock on hand for that issue — edit the draft or use the movement sheet.”
+- **Diary wiring (`src/diary/DiaryScreen.tsx`):** `noteText={r.wip}` prefills the L1 input;
+  `onUseNote={useAssistantNote}` writes the accepted tidy/summarise text once with `update({ wip })`
+  and shows one Undo (“Notes tidied by assistant”) that restores the original.
+- **Flag (`src/config.ts`):** compiled default stays `"rules"`. `assistantMode()` accepts an optional
+  runtime override in `localStorage["pavecon.assistant.mode"]` (`off`, `rules`, `on-device`; other
+  values ignored, storage errors fall back to the compiled flag) and `assistantEnabled()` defaults
+  to it, so the kill switch works without a rebuild. Entry points call `assistantEnabled()`.
+- **Build (`vite.config.ts`):** the adapter is emitted as `dist/assets/assistant-model-<hash>.js`
+  (3.5 kB, 1.55 kB gzip) and excluded from the Workbox precache with
+  `globIgnores: ["**/assistant-model-*.js"]`; precache stays at 27 entries and `dist/sw.js` never
+  mentions it. The initial `index-*.js` has no model API.
+- **Not in A2:** cloud AI, cloud register sync, exceptions queue and receipts (C1–C2 / GR1–GR5).
+- **Tests:** `scripts/assistant-model.test.ts` (11 tests with a mocked `globalThis.LanguageModel`:
+  probe states, guard/kill switch/fallback wording, storage override, context, prepare download
+  progress + session reuse, tidy/summarise prompts and input cap, draftMovement schema constraint,
+  timeout/abort/empty/failed/unavailable/destroy, validator, rules parser, static guardrails and
+  confirm-only write path). `e2e/g24-model.spec.ts` (5 Playwright tests: real-browser record before
+  any mock; unsupported device and kill switch; downloadable → progress → tidy/summarise → Use this
+  text → Undo; note → draft → Confirm only write → Discard → negative stock → Edit → Confirm;
+  malformed JSON / quantity mismatch / unknown item / timeout / abort on close; quality with unit
+  tests, static and bundle/precache checks, keyboard, 56 px targets and axe light/dark). G23 tests
+  were updated to allow the model API only in `assistant/model.ts`. CI adds a tenth e2e shard
+  `model`; `verify.mjs` `gateOrder` includes G24.
+
+**Verified 23 Dec 2026:** G24 (5 Playwright tests + 40 unit tests) passes; full `npm run verify`
+exits 0 with G0–G25, G23 and G24 PASS (initial JS 163.4 KB gzip); see `docs/evidence/G24.md`.
+
 ## Rules assistant — implemented 23 Dec 2026 (A1, gate G23)
 
-The tiny assistant is now on by default as a **rules-only** helper (L0); the optional
-on-device model (A2) is still planned.
+The tiny assistant is on by default as a **rules-only** helper (L0); A2 adds the opt-in on-device
+model on top (see the A2 section above).
 
 - **Router (`src/assistant/router.ts`, pure):** `L0_ACTIONS` lists the three buttons —
   Today’s briefing, What to order?, Explain variance. `runAssistantAction(id, snapshot)`
@@ -32,9 +100,9 @@ on-device model (A2) is still planned.
   and returns focus to the opener. No model API, no network, no writes.
 - **Flag (`src/config.ts`):** `features.assistant` default is now `"rules"`.
   `assistantEnabled(mode)` returns `mode !== "off"`; every entry point is wrapped in
-  `assistantEnabled(CONFIG.features.assistant)`, so switching the flag to `"off"` hides all
-  three buttons and nothing else changes. No `LanguageModel` reference exists anywhere in
-  `src/` in this build.
+  `assistantEnabled()`, so switching the flag to `"off"` hides all three buttons and nothing else
+  changes. (A2 added the runtime override `assistantMode()` and moved the only `LanguageModel`
+  reference into the lazy adapter `src/assistant/model.ts`; no other file references it.)
 - **Not in A1:** the on-device model adapter (`model.ts`), Tidy notes, Log from a note,
   download progress (A2, G24); cloud phases.
 - **Tests:** `scripts/assistant.test.ts` (4 tests: exact selector answers and snapshot

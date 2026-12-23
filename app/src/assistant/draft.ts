@@ -1,0 +1,116 @@
+/* L0 note parser (A2, gate G24) — the rules fallback when the model is not
+   available or its answer fails validation. Only a few fixed patterns are
+   understood ("+40 cement Site X", "received 10 bags cement at Site X");
+   everything else is "unclear" and the user is pointed at the movement
+   sheet. The result is always a draft and goes through the same validator
+   as model output. Pure: no Dexie, no DOM. */
+import {
+  validateMovementDraft,
+  type DraftCatalogue,
+  type DraftFailReason,
+  type DraftResult,
+  type DraftType,
+} from "./validate.ts";
+
+export type NoteParseResult = DraftResult | { ok: false; reason: DraftFailReason | "unclear" };
+
+const UNITS = [
+  "bags",
+  "tonnes",
+  "loads",
+  "pcs",
+  "lengths",
+  "m\u00b3",
+  "gal",
+  "rolls",
+  "kg",
+] as const;
+
+const VERB_TYPE: Record<string, DraftType> = {
+  received: "receipt",
+  receive: "receipt",
+  delivery: "receipt",
+  delivered: "receipt",
+  issue: "issue",
+  issued: "issue",
+  used: "issue",
+  return: "return",
+  returned: "return",
+};
+
+function cleanNote(note: string): string {
+  return note.replace(/\s+/g, " ").trim();
+}
+
+/** Parse one fixed-pattern note into a validated draft. */
+export function parseNoteDraft(note: string, catalogue: DraftCatalogue): NoteParseResult {
+  const text = cleanNote(note);
+  if (!text) return { ok: false, reason: "unclear" };
+
+  let type: DraftType | null = null;
+  let rest = "";
+
+  // Pattern 1: leading sign — "+40 cement Site X" / "−5 bags cement at Site X".
+  const signed = /^([+\-\u2212])\s*(\d+(?:\.\d+)?)\s*(.*)$/.exec(text);
+  if (signed) {
+    type = signed[1] === "+" ? "receipt" : "issue";
+    rest = `${signed[2]} ${signed[3] ?? ""}`.trim();
+  } else {
+    // Pattern 2: leading verb — "received 40 bags cement at Site X".
+    const verb = /^([a-zA-Z]+)\s+(\d+(?:\.\d+)?)\s*(.*)$/.exec(text);
+    if (verb && VERB_TYPE[verb[1]!.toLowerCase()]) {
+      type = VERB_TYPE[verb[1]!.toLowerCase()]!;
+      rest = `${verb[2]} ${verb[3] ?? ""}`.trim();
+    }
+  }
+  if (!type) return { ok: false, reason: "unclear" };
+
+  const qtyMatch = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(rest);
+  if (!qtyMatch) return { ok: false, reason: "unclear" };
+  const qty = Number(qtyMatch[1]);
+  let tail = qtyMatch[2]!.trim();
+
+  // Optional unit right after the number.
+  let unit: string | undefined;
+  const unitMatch = /^([a-zA-Z\u00b3]+)\s+(.*)$/.exec(tail);
+  if (unitMatch) {
+    const candidate = unitMatch[1]!.toLowerCase();
+    if ((UNITS as readonly string[]).includes(candidate)) {
+      unit = candidate;
+      tail = unitMatch[2]!.trim();
+    }
+  }
+
+  // Optional "of" after the unit: "40 bags of cement at Site X".
+  tail = tail.replace(/^of\s+/i, "").trim();
+
+  // Split "<item> at|to|from <location>", or fall back to an item-name prefix.
+  let itemName = "";
+  let locationName = "";
+  const at = /^(.*?)\s+(?:at|to|from)\s+(.+)$/i.exec(tail);
+  if (at) {
+    itemName = at[1]!.trim();
+    locationName = at[2]!.trim();
+  } else {
+    const item = catalogue.items
+      .filter((i) => i.active)
+      .slice()
+      .sort((a, b) => b.name.length - a.name.length)
+      .find((i) => tail.toLowerCase().startsWith(i.name.trim().toLowerCase() + " "));
+    if (item) {
+      itemName = tail.slice(0, item.name.length).trim();
+      locationName = tail.slice(item.name.length).trim();
+    }
+  }
+  if (!itemName || !locationName) return { ok: false, reason: "unclear" };
+
+  const result = validateMovementDraft(
+    { type, item: itemName, qty, unit, location: locationName },
+    text,
+    catalogue
+  );
+  // Any validation failure (unknown item/location, unit or quantity) is
+  // reported as "unclear" from the rules parser: it simply does not guess.
+  if (!result.ok) return { ok: false, reason: "unclear" };
+  return result;
+}

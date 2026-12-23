@@ -118,6 +118,9 @@ jobs:
           - shard: assistant
             specs: >-
               e2e/g23-assistant.spec.ts
+          - shard: model
+            specs: >-
+              e2e/g24-model.spec.ts
     defaults:
       run:
         working-directory: app

@@ -2,7 +2,7 @@
    and action bar. All "less work" features live here. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CONFIG, assistantEnabled } from "../config";
+import { assistantEnabled } from "../config";
 import type { LossKey, Unit, WeatherKey } from "../config";
 import { AssistantSheet } from "../assistant/AssistantSheet";
 import {
@@ -757,6 +757,23 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
     [saveSoon]
   );
 
+  /* Assistant tidy/summarise draft accepted into the notes field: one edit,
+     one Undo that puts the original text back. */
+  const useAssistantNote = useCallback(
+    (next: string, previous: string) => {
+      update({ wip: next });
+      showUndo({
+        key: Date.now(),
+        msg: "Notes tidied by assistant",
+        fn: () => {
+          update({ wip: previous });
+          clearUndo();
+        },
+      });
+    },
+    [update]
+  );
+
   /* Slot edits: project, site, date, shift. Persisted through
      updateReportSlot() by the same debounced save; a clash reverts and
      opens the clash sheet. */
@@ -1397,7 +1414,7 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
       )}
 
       <div className="px-3 pt-2 flex flex-col gap-3 pb-28">
-        {assistantEnabled(CONFIG.features.assistant) && (
+        {assistantEnabled() && (
           <div className="flex justify-end">
             <button
               type="button"
@@ -1959,7 +1976,12 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
         )}
       </SheetWrap>
 
-      <AssistantSheet opened={assistantOpen} onClosed={closeAssistant} />
+      <AssistantSheet
+        opened={assistantOpen}
+        onClosed={closeAssistant}
+        noteText={r.wip}
+        onUseNote={useAssistantNote}
+      />
 
       {/* ===== PDF result sheet ===== */}
       <SheetWrap opened={!!pdfSheet} onClosed={() => setPdfSheet(null)} label="Report ready">

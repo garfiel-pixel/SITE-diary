@@ -223,13 +223,13 @@
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
       Extended 23 Dec 2026 with the plan for the stock <b>register</b>, the <b>dashboard</b>, a tiny
       <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1), the
-      register foundation (R1), the movement/count/variance flows (R2), the dashboard (R3), the diary ↔ register link (R4), handover &amp; recovery (R5) and the rules assistant (A1) are
-      <b>built and verified</b>; the optional on-device model (A2) remains planned.
+      register foundation (R1), the movement/count/variance flows (R2), the dashboard (R3), the diary ↔ register link (R4), handover &amp; recovery (R5), the rules assistant (A1) and the optional on-device model adapter (A2) are
+      <b>built and verified</b>; A2 stays opt-in through <code>features.assistant = "on-device"</code> and the shipped default is still rules.
     </p>
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
@@ -241,8 +241,8 @@
       <span class="pill ok">R4 built: diary ↔ register link (G22)</span>
       <span class="pill ok">R5 built: handover &amp; recovery (G25)</span>
       <span class="pill ok">A1 built: rules assistant (G23)</span>
-      <span class="pill warn">A2 on-device model: planned</span>
-      <span class="pill ok">CI split: build + unit + 9 e2e shards</span>
+      <span class="pill ok">A2 built: on-device model adapter (G24, opt-in)</span>
+      <span class="pill ok">CI split: build + unit + 10 e2e shards</span>
       <span class="pill">Re-review fixes applied 23 Dec 2026</span>
     </div>
     <nav class="toc" aria-label="On this page">
@@ -280,14 +280,14 @@
   </p>
 
   <h2 id="map">Dependency map</h2>
-  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R5 built), the assistant (A1 built, A2 planned) and the multi-site diary fix, which is built.</p>
+  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the register + dashboard (R1–R5 built), the assistant (A1 + A2 built) and the multi-site diary fix, which is built.</p>
 
   <div class="tabs" role="tablist" aria-label="Architecture views">
     <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="graphPanel" data-graph="current">As built (today)</button>
     <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="graphPanel" data-graph="target">Cloud target (planned)</button>
     <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="graphPanel" data-graph="login">Manager login flow</button>
     <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (R1–R5 built)</button>
-    <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (A1 built · A2 planned)</button>
+    <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (A1 + A2 built)</button>
     <button class="tab" role="tab" id="tab-multisite" aria-selected="false" aria-controls="graphPanel" data-graph="multisite">Multi-site fix (built)</button>
   </div>
 
@@ -404,7 +404,23 @@
     <code>assistantEnabled()</code> hides every entry point when the flag is <code>"off"</code>. Evidence:
     <code>docs/evidence/G23.md</code>; tests: <code>app/e2e/g23-assistant.spec.ts</code> and
     <code>app/scripts/assistant.test.ts</code>. CI adds a ninth e2e shard (<code>assistant</code>). A2 (optional
-    on-device model adapter) remains planned.</p>
+    on-device model adapter) followed in the same local pass (see below).</p>
+  </div>
+
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — A2, gate G24 PASS.</b> What shipped: the optional on-device model adapter
+    (<code>app/src/assistant/model.ts</code>, the only module that touches <code>LanguageModel</code>, loaded only
+    through dynamic <code>import()</code> behind <code>features.assistant = "on-device"</code>; its
+    <code>assistant-model-*.js</code> chunk is a separate 3.4 kB file, absent from the initial bundle and from the
+    Workbox precache); runtime <code>availability()</code> probe with the four states; user-gesture download with
+    progress; Tidy notes, Summarise today and Log from a note; <code>validate.ts</code> checks the draft shape, the
+    active item/location catalogue, the item unit and that the quantity is written in the note; <code>draft.ts</code>
+    is the fixed-pattern fallback; <code>ConfirmDraft.tsx</code> is the only write path (Confirm saves one movement
+    through <code>recordMovement</code>, Discard leaves no trace); 20 s timeout, abort on close and quiet fallbacks;
+    the default flag stays <code>"rules"</code> and a runtime override in <code>localStorage</code> switches
+    <code>off | rules | on-device</code> without a rebuild. Evidence: <code>docs/evidence/G24.md</code>; tests:
+    <code>app/e2e/g24-model.spec.ts</code> and <code>app/scripts/assistant-model.test.ts</code>. CI adds a tenth e2e
+    shard (<code>model</code>). The local scope is complete; next is the cloud phase (C1 / GR1–GR3).</p>
   </div>
   </div>
 
@@ -1644,8 +1660,9 @@ Report: files changed, gate evidence, deviations.</div>
     <b>R3 (dashboard and order list) is built and G21 passes</b> (evidence: <code>docs/evidence/G21.md</code>);
     <b>R4 (diary ↔ register link) is built and G22 passes</b> (evidence: <code>docs/evidence/G22.md</code>);
     <b>R5 (handover &amp; recovery) is built and G25 passes</b> (evidence: <code>docs/evidence/G25.md</code>);
-    <b>A1 (rules assistant) is built and G23 passes</b> (evidence: <code>docs/evidence/G23.md</code>).
-    A2 and C1–C2 are not built yet.
+    <b>A1 (rules assistant) is built and G23 passes</b> (evidence: <code>docs/evidence/G23.md</code>);
+    <b>A2 (on-device model adapter, opt-in) is built and G24 passes</b> (evidence: <code>docs/evidence/G24.md</code>).
+    The local scope is complete; C1–C2 (cloud) are not built yet.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1729,7 +1746,7 @@ Report: files changed, gate evidence, deviations.</div>
           <td>S</td>
         </tr>
         <tr>
-          <td><b>A2 · On-device model adapter</b><br><span class="small">optional, after a spike</span></td>
+          <td><b>A2 · On-device model adapter</b> <span class="pill ok">built · G24 PASS</span></td>
           <td><code>assistant/model.ts</code> adapter loaded only via dynamic <code>import()</code>, runtime <code>LanguageModel.availability()</code> probe, download progress, Tidy notes, Summarise, Note → draft movement with schema validation and confirm card, timeout/abort/fallback; zero hardcoded browser/VRAM checks.</td>
           <td><b>G24</b></td>
           <td>Mock tests cover available/downloadable/unavailable/timeout/bad JSON; feature hidden on unsupported devices; runtime availability probe, no hardcoded browser version or VRAM check in app code; no model in bundle/precache; manual desktop Chrome evidence; kill switch verified.</td>
@@ -1932,10 +1949,11 @@ Report: files changed, gate evidence, deviations.</div>
     (<code>docs/evidence/G21.md</code>). <b>R4 (diary ↔ register link) is built — gate G22 PASS</b>
     (<code>docs/evidence/G22.md</code>). <b>R5 (handover &amp; recovery) is built — gate G25 PASS</b>
     (<code>docs/evidence/G25.md</code>). <b>A1 (rules assistant) is built — gate G23 PASS</b>
-    (<code>docs/evidence/G23.md</code>). Next is A2 (optional on-device model adapter); it needs no Cloudflare
-    bindings, no custom domain and no repository visibility change, and can start immediately on the current
-    baseline. A2 is optional and starts only after a desktop Chrome availability spike; cloud register sync stays
-    with the existing cloud phases. The access/RBAC +
+    (<code>docs/evidence/G23.md</code>). <b>A2 (optional on-device model adapter) is built — gate G24 PASS</b>
+    (<code>docs/evidence/G24.md</code>); it stays opt-in (<code>features.assistant = "on-device"</code>), the
+    default is still rules, and a real Chromium 156 on this machine exposes the Prompt API and its read-only
+    <code>availability()</code> probe reports <code>downloadable</code>. The local scope (M1, R1–R5, A1–A2)
+    is complete; next is the cloud phase (C1 / GR1–GR3). The access/RBAC +
     sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
     implementation belongs to cloud P4/P5/P8 and C1. Exceptions and signed receipts are C2, after C1 and P8.</p>
   </div>
@@ -1946,12 +1964,12 @@ Report: files changed, gate evidence, deviations.</div>
       <code>7bb9c78</code> (which already contains the 30 Nov 2026 fixes in <code>ae8acf6</code> and <code>393881e</code>),
       calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix (gate G18 PASS),
       R1 register foundation (gate G19 PASS), R2 movements/count/variance (gate G20 PASS), R3 dashboard + order list
-      (gate G21 PASS), R4 diary ↔ register link (gate G22 PASS), R5 handover &amp; recovery (gate G25 PASS)
-      and A1 rules assistant (gate G23 PASS) built on 23 Dec 2026</b>.
+      (gate G21 PASS), R4 diary ↔ register link (gate G22 PASS), R5 handover &amp; recovery (gate G25 PASS),
+      A1 rules assistant (gate G23 PASS) and A2 on-device model adapter (gate G24 PASS) built on 23 Dec 2026</b>.
       The 23 Dec 2026 extension (register, dashboard,
       tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
       contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
-      A2 (the optional on-device model adapter) remains <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      A2 (the optional on-device model adapter) is built but stays opt-in; the cloud phases remain <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
       Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
     <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
@@ -2335,8 +2353,8 @@ Report: files changed, gate evidence, deviations.</div>
   /* ================= 23 Dec 2026 planned scope ================= */
 
   const REGISTER = {
-    title: "Register + dashboard (R1–R5 + A1 built · A2+ planned)",
-    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20), R3 (dashboard and order list, gate G21) and R4 (diary ↔ register link, gate G22) and R5 (handover & recovery, gate G25) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share, the 14-day variance window, the Take from stock diary link (stockLink.ts + MovementSheet reportId/initialQty) with its issued/reversed status line, and the Handover & recovery screen (#/recovery: handover.ts pack JSON/CSV, Safe Mode diagnostics bundle, backup/restore with rebuild, cache-only clear). The rules assistant (A1, gate G23 PASS) is built; the on-device model (A2) and cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
+    title: "Register + dashboard (R1–R5 + A1 + A2 built · cloud planned)",
+    note: "R1 (register foundation, gate G19), R2 (movements, count and variance, gate G20), R3 (dashboard and order list, gate G21) and R4 (diary ↔ register link, gate G22) and R5 (handover & recovery, gate G25) built 23 Dec 2026: register tables (Dexie v4), ledger logic, guards, sample register, Register home, item detail, movement/reverse/count sheets, 6 s undo, variance report, selectors.ts, Overview with ranked snippets, order list copy/share, the 14-day variance window, the Take from stock diary link (stockLink.ts + MovementSheet reportId/initialQty) with its issued/reversed status line, and the Handover & recovery screen (#/recovery: handover.ts pack JSON/CSV, Safe Mode diagnostics bundle, backup/restore with rebuild, cache-only clear). The rules assistant (A1, gate G23 PASS) and the opt-in on-device model adapter (A2, gate G24 PASS) are built; the cloud parts remain planned (dashed). The movement ledger is canonical; balance, variance, snippets and order lists are derived. Cloud sync joins the existing P5/P7/P8 phases later.",
     cols: ["screen", "logic", "ledger", "runtime", "api", "store"],
     nodes: [
       n("regHome", "Register home", "locations · item cards · status", "screen", 0, 0, {
@@ -2371,7 +2389,7 @@ Report: files changed, gate evidence, deviations.</div>
       }),
       n("assistantSheet", "Assistant sheet", "L0 rules built · L1 optional", "screen", 0, 6, {
         files: ["app/src/assistant/AssistantSheet.tsx", "app/src/assistant/router.ts"],
-        desc: "R3-era plan now built in A1 (gate G23 PASS): opened from Register, the diary page and Overview while features.assistant = \"rules\"; three deterministic L0 buttons (Today’s briefing, What to order?, Explain variance) answered straight from selectors. L1 note-to-draft and tidy-notes remain planned for A2 and appear only when the adapter reports available.",
+        desc: "R3-era plan now built in A1 (gate G23 PASS) and A2 (gate G24 PASS): opened from Register, the diary page and Overview while features.assistant = \"rules\" (L0) or \"on-device\" (L0 + L1 when the runtime probe reports the model); three deterministic L0 buttons (Today’s briefing, What to order?, Explain variance) answered straight from selectors; A2 adds Tidy notes, Summarise today and Log from a note with a confirm card before any write.",
         failure: "A model call in the render path or an auto-save would make the assistant slow and untrustworthy."
       }),
       n("recoveryScreen", "Handover & recovery", "Safe Mode · backup · handover pack", "screen", 0, 8, {
@@ -2406,8 +2424,8 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "A guard that lives only in the form is bypassed by undo, sync replay or a second tab."
       }),
       n("noteParser", "Note → draft parser", "rules; model optional", "logic", 1, 4, {
-        planned: true, files: ["new app/src/assistant/draft.ts"],
-        desc: "Turns a typed note into a proposed movement. L0 handles chips and a few fixed patterns; L1 uses the model with a JSON schema, then validates against the catalogue. Always returns a draft.",
+        files: ["app/src/assistant/draft.ts", "app/src/assistant/validate.ts"],
+        desc: "Built in A2 (gate G24 PASS): parseNoteDraft handles a few fixed patterns and validateMovementDraft checks shape, catalogue, unit and that the quantity is written in the note; the on-device model path adds the JSON-schema draft. Always returns a draft; nothing is saved without Confirm.",
         failure: "Guessing an item or quantity without asking is worse than doing nothing; low confidence must ask."
       }),
       n("handoverPack", "handover.ts + recovery.ts", "reconcile · diagnostics · backup format", "logic", 1, 6, {
@@ -2512,13 +2530,13 @@ Report: files changed, gate evidence, deviations.</div>
   };
 
   const ASSISTANT = {
-    title: "Tiny assistant (A1 built · A2 planned)",
-    note: "Rules first, model optional. Built 23 Dec 2026 (A1, gate G23 PASS): L0 runs everywhere and offline — AssistantSheet.tsx + router.ts answer Today’s briefing, What to order? and Explain variance straight from the selectors snapshot (briefing, orderList.text, describeVariance), opened from Register, the diary page and Overview while features.assistant = \"rules\". A2 (L1 on-device adapter, model.ts) is still planned; cloud AI is not in v1. Nothing is saved without a confirm tap.",
+    title: "Tiny assistant (A1 + A2 built · cloud not in v1)",
+    note: "Rules first, model optional. Built 23 Dec 2026 (A1, gate G23 PASS): L0 runs everywhere and offline — AssistantSheet.tsx + router.ts answer Today’s briefing, What to order? and Explain variance straight from the selectors snapshot (briefing, orderList.text, describeVariance), opened from Register, the diary page and Overview while features.assistant = \"rules\". Built 23 Dec 2026 (A2, gate G24 PASS): the optional on-device adapter (model.ts) loads only via dynamic import() when features.assistant = \"on-device\" and the runtime probe reports available/downloadable/downloading; its assistant-model-*.js chunk is absent from the initial bundle and the precache; guard.ts, validate.ts, draft.ts, context.ts and ConfirmDraft.tsx add caps, timeout, schema + catalogue validation, a fixed-pattern fallback and a confirm card. Cloud AI is not in v1. Nothing is saved without a confirm tap.",
     cols: ["screen", "logic", "ai", "model", "ops"],
     nodes: [
       n("aSheet", "Assistant sheet", "buttons in Register, Diary, Overview", "screen", 0, 0, {
         risk: 1, files: ["app/src/assistant/AssistantSheet.tsx", "app/src/assistant/router.ts"],
-        desc: "Built in A1 (gate G23 PASS). One sheet with three large L0 action buttons: Today’s briefing, What to order?, Explain variance. Answers are read from the live selectors snapshot; the sheet never writes. L1 buttons (Tidy notes, Log from a note) remain planned for A2 and appear only when the adapter is ready.",
+        desc: "Built in A1 (gate G23 PASS) and extended in A2 (gate G24 PASS). One sheet with three large L0 action buttons: Today’s briefing, What to order?, Explain variance; answers are read from the live selectors snapshot. With features.assistant = \"on-device\" and a successful probe it adds the L1 section: Tidy notes, Summarise today, Log from a note, drafts labelled \"Draft from assistant\". Nothing is written except through Confirm in ConfirmDraft.",
         failure: "If the sheet opens a chat box with no actions, it becomes slower than just reading the dashboard."
       }),
       n("aSnippets", "Dashboard snippets", "deterministic templates", "screen", 0, 1, {
@@ -2527,8 +2545,8 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "Duplicating templates here breaks the single-source rule."
       }),
       n("aDraftCard", "Confirm draft card", "user accepts or edits", "screen", 0, 2, {
-        risk: 2, planned: true, files: ["new app/src/assistant/ConfirmDraft.tsx"],
-        desc: "Shows the parsed or generated draft with editable fields and a clear Confirm button. Nothing reaches Dexie until Confirm; Cancel leaves no trace.",
+        risk: 2, files: ["app/src/assistant/ConfirmDraft.tsx"],
+        desc: "Built in A2 (gate G24 PASS). Shows the validated draft with its \"Draft from assistant\" label, view and Edit modes (type, item, quantity, location) and Confirm & save / Discard. Nothing reaches Dexie until Confirm; Discard leaves no trace.",
         failure: "Auto-saving a model draft would put wrong stock or wrong diary text into the record."
       }),
 
@@ -2543,23 +2561,23 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "If it computes its own totals, it can tell the user to order the wrong amount."
       }),
       n("aContext", "Context builder", "minimal snapshot · no photos", "logic", 1, 2, {
-        risk: 2, planned: true, files: ["new app/src/assistant/context.ts"],
+        risk: 2, files: ["app/src/assistant/context.ts"],
         desc: "Builds the smallest input a model needs: the text to tidy or the note to parse, plus item/location names and units for validation. No photos, no full report, no worker list.",
         failure: "Sending the whole diary or worker names to a model violates data minimisation even when inference is local."
       }),
       n("aRulesParser", "Rules parser", "chips and fixed patterns", "logic", 1, 3, {
-        planned: true, files: ["new app/src/assistant/draft.ts"],
+        files: ["app/src/assistant/draft.ts"],
         desc: "L0 note handling for a few fixed patterns (for example “+40 cement Site X”), always shown as a draft; anything unclear asks the user to use the movement sheet instead.",
         failure: "Regex over free text silently misreads “40 bags” as 40 pallets; keep patterns narrow and confirm."
       }),
 
       n("aGuard", "Guardrails", "numbers from code · schema · confirm", "ai", 2, 0, {
-        risk: 3, planned: true, files: ["new app/src/assistant/guard.ts"],
+        risk: 3, files: ["app/src/assistant/guard.ts"],
         desc: "Central policy: no write without confirm, no numeric value from model output for stock, schema + catalogue validation, length caps, timeout, label as draft, feature flag check.",
         failure: "Guards scattered across components get skipped on one path; keep them in one module and test it."
       }),
       n("aValidate", "Schema validation", "JSON schema / regex", "ai", 2, 1, {
-        risk: 2, planned: true, files: ["new app/src/assistant/validate.ts"],
+        risk: 2, files: ["app/src/assistant/validate.ts"],
         desc: "Movement drafts must match a fixed shape and resolve to an existing item, location, unit and a positive quantity. Free text output is only ever a suggestion for a text field.",
         failure: "Trusting JSON.parse alone lets a model invent an item or a negative quantity."
       }),
@@ -2569,19 +2587,19 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "A model path that cannot be turned off cannot be fixed quickly in the field."
       }),
       n("aAudit", "AI label + local log", "draft, not saved", "ai", 2, 3, {
-        planned: true, files: ["new app/src/assistant/guard.ts"],
-        desc: "Labels assistant text as a draft, records locally whether an accepted note was assistant-assisted, and never logs prompts to a server in v1.",
+        files: ["app/src/assistant/guard.ts"],
+        desc: "Built in A2 (gate G24 PASS): every generated text or movement is labelled \"Draft from assistant\" until the user accepts it, and prompts are never logged to a server in v1.",
         failure: "Unlabelled generated text in an evidence diary makes provenance unclear."
       }),
 
       n("aProbe", "Availability probe", "LanguageModel.availability()", "model", 3, 0, {
-        risk: 2, planned: true, files: ["new app/src/assistant/model.ts"],
-        desc: "Checks typeof LanguageModel, then availability() with the same options used for create(). Maps available/downloadable/downloading/unavailable to UI state. Never runs at boot.",
+        risk: 2, files: ["app/src/assistant/model.ts"],
+        desc: "Built in A2 (gate G24 PASS). Checks typeof LanguageModel, then availability() with the same options used for create(). Maps available/downloadable/downloading/unavailable to UI state. Never runs at boot; an unknown answer or a throw is unavailable.",
         failure: "Calling create() on an unsupported phone throws; probing first keeps the UI clean."
       }),
-      n("aOnDevice", "On-device adapter (planned)", "Chrome/Edge desktop only", "model", 3, 1, {
-        risk: 2, planned: true, files: ["new app/src/assistant/model.ts"],
-        desc: "Dynamic import. Creates one session on user gesture, supports download progress, tidy/summarise/draft with responseConstraint, abort and idle destroy. Not used in Web Workers.",
+      n("aOnDevice", "On-device adapter", "runtime probe · any browser with the API", "model", 3, 1, {
+        risk: 2, files: ["app/src/assistant/model.ts"],
+        desc: "Built in A2 (gate G24 PASS). Loaded only through dynamic import() when the flag is on-device; its assistant-model-*.js chunk is not in the initial bundle or the precache. Creates one session on user gesture, supports download progress, tidy/summarise/draft with responseConstraint, 20 s timeout, abort and idle destroy. Not used in Web Workers.",
         failure: "A missing API or evicted model must degrade to L0, never block the sheet."
       }),
       n("aCloud", "Cloud adapter (off)", "not v1 · needs API + policy", "model", 3, 2, {
@@ -2590,8 +2608,8 @@ Report: files changed, gate evidence, deviations.</div>
         failure: "A key in the client or silent upload of site data would be a breach, not a feature."
       }),
       n("aFallback", "Rules fallback", "always available", "model", 3, 3, {
-        planned: true, files: ["new app/src/assistant/router.ts"],
-        desc: "If probe is unavailable, download fails, the call times out or output fails validation, the action falls back to the L0 answer or opens the manual sheet.",
+        files: ["app/src/assistant/draft.ts", "app/src/assistant/AssistantSheet.tsx"],
+        desc: "Built in A2 (gate G24 PASS). If the probe is unavailable the L1 section is hidden; if download fails, the call times out or output fails validation, the action falls back to the fixed-pattern draft (draft.ts) or a quiet error pointing at Add movement in the register. L0 stays available throughout.",
         failure: "An error dialog for an optional helper is worse than simply not offering it."
       }),
 

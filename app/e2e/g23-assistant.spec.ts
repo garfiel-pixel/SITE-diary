@@ -358,24 +358,39 @@ test.describe("G23 — rules assistant", () => {
       .map((f) => path.relative(srcDir, f));
     expect(templateOwners).toEqual([]);
 
-    // No model API anywhere in the rules build (source or shipped bundle).
+    // Model API only in the lazy adapter (A2): no other source file, no
+    // static import, nothing in the initial bundle or the precache.
     const modelApi = /LanguageModel|languageModel|responseConstraint/;
     const srcOffenders = walk(srcDir)
       .filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => modelApi.test(fs.readFileSync(f, "utf8")))
+      .map((f) => path.relative(srcDir, f).replace(/\\/g, "/"));
+    expect(srcOffenders).toEqual(["assistant/model.ts"]);
+    const staticImporters = walk(srcDir)
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .filter((f) => /from\s+["'][^"']*\/model(?:\.ts)?["']/.test(fs.readFileSync(f, "utf8")))
       .map((f) => path.relative(srcDir, f));
-    expect(srcOffenders).toEqual([]);
+    expect(staticImporters).toEqual([]);
+    expect(sheetSrc).not.toMatch(/from\s+["']\.\/model["']/);
     const assetsDir = path.resolve(root, "dist", "assets");
     const jsAssets = fs
       .readdirSync(assetsDir)
       .filter((f) => f.endsWith(".js"));
-    expect(jsAssets.some((f) => /^index-.*\.js$/.test(f))).toBe(true);
-    const bundleOffenders = jsAssets.filter((f) =>
-      modelApi.test(fs.readFileSync(path.join(assetsDir, f), "utf8"))
-    );
-    expect(bundleOffenders).toEqual([]);
+    const indexAssets = jsAssets.filter((f) => /^index-.*\.js$/.test(f));
+    expect(indexAssets.length).toBe(1);
+    const modelAssets = jsAssets.filter((f) => /^assistant-model-.*\.js$/.test(f));
+    expect(modelAssets.length).toBe(1);
+    expect(
+      modelApi.test(fs.readFileSync(path.join(assetsDir, indexAssets[0]!), "utf8"))
+    ).toBe(false);
+    expect(
+      modelApi.test(fs.readFileSync(path.join(assetsDir, modelAssets[0]!), "utf8"))
+    ).toBe(true);
+    const swSrc = read("dist/sw.js");
+    expect(swSrc).not.toMatch(/assistant-model/);
 
-    // No network or writes in the assistant module.
+    // No network or writes in the assistant module (the sheet writes only
+    // through recordMovement on Confirm; the adapter never writes).
     const assistantDir = path.join(srcDir, "assistant");
     for (const f of walk(assistantDir)) {
       const s = fs.readFileSync(f, "utf8");
@@ -387,17 +402,19 @@ test.describe("G23 — rules assistant", () => {
       );
     }
 
-    // Flag on as "rules"; every entry point is gated by the flag helper.
+    // Flag on as "rules" by default; runtime override exists; every entry
+    // point is gated by the flag helper.
     const configSrc = read("src/config.ts");
     expect(configSrc).toMatch(/assistant:\s*"rules"\s+as\s+AssistantMode/);
     expect(configSrc).toMatch(/export function assistantEnabled/);
+    expect(configSrc).toMatch(/export function assistantMode\(\): AssistantMode/);
     for (const rel of [
       "src/register/RegisterHome.tsx",
       "src/dashboard/Overview.tsx",
       "src/diary/DiaryScreen.tsx",
     ]) {
       const s = read(rel);
-      expect(s, `${rel} flag`).toMatch(/assistantEnabled\(CONFIG\.features\.assistant\)/);
+      expect(s, `${rel} flag`).toMatch(/assistantEnabled\(\)/);
       expect(s, `${rel} sheet`).toMatch(/<AssistantSheet\b/);
     }
     // No second wording of the variance KPI outside the selector.
