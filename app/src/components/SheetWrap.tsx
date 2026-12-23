@@ -26,6 +26,14 @@ function focusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
+/** Close the sheet the same way the Close button does: pop the sheet's
+ *  history entry when there is one so Back and the URL stay in step. Use this
+ *  from sheets that unmount as soon as they close. */
+export function closeSheet(onClosed: () => void): void {
+  if (isSheetHistoryEntry(history.state)) history.back();
+  else onClosed();
+}
+
 export function SheetWrap({
   opened,
   onClosed,

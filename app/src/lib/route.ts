@@ -15,7 +15,14 @@
 
 import { flushNow } from "./autosave";
 
-export type Screen = "home" | "report" | "date" | "legacy" | "register" | "item";
+export type Screen =
+  | "home"
+  | "report"
+  | "date"
+  | "legacy"
+  | "register"
+  | "item"
+  | "variance";
 
 export interface HomeRoute {
   screen: "home";
@@ -47,13 +54,18 @@ export interface ItemRoute {
   locationId: string;
 }
 
+export interface VarianceRoute {
+  screen: "variance";
+}
+
 export type Route =
   | HomeRoute
   | ReportRoute
   | DateRoute
   | LegacyRoute
   | RegisterRoute
-  | ItemRoute;
+  | ItemRoute
+  | VarianceRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const RE_ID = /^[A-Za-z0-9._~-]+$/;
@@ -61,6 +73,7 @@ const RE_LEGACY = /^\/report\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 const RE_REPORT = /^\/report\/([^/]+)$/;
 const RE_DAY = /^\/date\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 const RE_REGISTER = /^\/register$/;
+const RE_REGISTER_VARIANCE = /^\/register\/variance$/;
 const RE_REGISTER_ITEM = /^\/register\/item\/([^/]+)\/([^/]+)$/;
 
 function validDate(s: string): s is string {
@@ -80,6 +93,7 @@ function parseHash(hash: string): Route {
     return { screen: "home" };
   }
   if (RE_REGISTER.test(trimmed)) return { screen: "register" };
+  if (RE_REGISTER_VARIANCE.test(trimmed)) return { screen: "variance" };
   const regItem = RE_REGISTER_ITEM.exec(trimmed);
   if (regItem && RE_ID.test(regItem[1]!) && RE_ID.test(regItem[2]!)) {
     return { screen: "item", itemId: regItem[1]!, locationId: regItem[2]! };
@@ -158,6 +172,13 @@ export function openRegisterItem(itemId: string, locationId: string): void {
   const hash = `#/register/item/${itemId}/${locationId}`;
   if (location.hash === hash) return;
   history.pushState({ fromRegister: true }, "", hash);
+  notifyRoute();
+}
+
+export function openVarianceReport(): void {
+  flushBeforeNavigate();
+  if (location.hash === "#/register/variance") return;
+  history.pushState({ fromRegister: true }, "", "#/register/variance");
   notifyRoute();
 }
 

@@ -15,6 +15,12 @@ export function fmtShortDate(iso: string): string {
   return shortFmt.format(isoToDate(iso));
 }
 
+export function fmtSigned(n: number): string {
+  if (n > 0) return `+${fmtQty(n)}`;
+  if (n < 0) return `−${fmtQty(-n)}`;
+  return "0";
+}
+
 export function fmtQtyUnit(qty: number, unit: string): string {
   return `${fmtQty(qty)} ${unit}`;
 }

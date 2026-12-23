@@ -31,6 +31,13 @@ export function clearUndo() {
   emit();
 }
 
+/** Clear only if the snackbar still shows this message (timed undo). */
+export function clearUndoIf(key: number) {
+  if (current?.key !== key) return;
+  current = null;
+  emit();
+}
+
 export function useUndo(): UndoMsg | null {
   return useSyncExternalStore(subscribe, () => current, () => null);
 }

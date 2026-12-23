@@ -7,11 +7,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import type { StockBalance, StockItem, StockLevel, StockLocation } from "./types";
 import { deleteSampleRegister, stockStatus } from "./ledger";
-import { goHome, openRegisterItem } from "../lib/route";
+import { goHome, openRegisterItem, openVarianceReport } from "../lib/route";
 import { fmtQtyUnit, levelLine } from "./format";
 import { StatusPill } from "./StatusPill";
 import { AddItemSheet } from "./AddItemSheet";
 import { AddLocationSheet } from "./AddLocationSheet";
+import { CountSheet } from "./CountSheet";
+import { MovementSheet, type QuickMovementType } from "./MovementSheet";
 
 interface RegisterData {
   locations: StockLocation[];
@@ -36,6 +38,13 @@ export function RegisterHome() {
   const [addLocOpen, setAddLocOpen] = useState(false);
   const [confirmSample, setConfirmSample] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [countOpen, setCountOpen] = useState(false);
+  const [move, setMove] = useState<{
+    type: QuickMovementType;
+    item: StockItem;
+    location: StockLocation;
+    onHand: number;
+  } | null>(null);
 
   const locations = useMemo(
     () =>
@@ -95,6 +104,10 @@ export function RegisterHome() {
     (data?.locations ?? []).some((l) => l.isSample) ||
     (data?.items ?? []).some((i) => i.isSample);
   const hasLocations = locations.length > 0;
+  const countLocation =
+    activeLocId === "all"
+      ? locations[0]
+      : locations.find((l) => l.id === activeLocId) ?? locations[0];
 
   const removeSample = async () => {
     if (deleting) return;
@@ -154,6 +167,23 @@ export function RegisterHome() {
           onClick={() => setAddLocOpen(true)}
         >
           Add location
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="register-count"
+          disabled={!countLocation}
+          onClick={() => setCountOpen(true)}
+        >
+          Count stock
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="register-variance"
+          onClick={openVarianceReport}
+        >
+          Variance report
         </button>
       </div>
 
@@ -270,63 +300,84 @@ export function RegisterHome() {
           }}
         >
           {visible.map(({ item, location, level, onHand, status }) => (
-            <button
+            <div
               key={`${item.id}:${location.id}`}
-              type="button"
-              className="w-full text-left"
-              style={{
-                display: "block",
-                minHeight: 56,
-                padding: "12px 14px",
-                border: 0,
-                borderBottom: "1px solid var(--rule)",
-                background: "transparent",
-                color: "var(--text)",
-              }}
-              data-testid={`register-item-${item.id}-${location.id}`}
-              data-item-id={item.id}
-              data-location-id={location.id}
-              onClick={() => openRegisterItem(item.id, location.id)}
+              style={{ borderBottom: "1px solid var(--rule)" }}
             >
-              <span className="flex items-start justify-between gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-base break-words">
-                      {item.name}
-                    </span>
-                    {item.isSample && (
-                      <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                        style={{
-                          background: "var(--accent)",
-                          color: "var(--on-accent)",
-                        }}
-                      >
-                        Sample
+              <button
+                type="button"
+                className="w-full text-left"
+                style={{
+                  display: "block",
+                  minHeight: 56,
+                  padding: "12px 14px 8px",
+                  border: 0,
+                  background: "transparent",
+                  color: "var(--text)",
+                }}
+                data-testid={`register-item-${item.id}-${location.id}`}
+                data-item-id={item.id}
+                data-location-id={location.id}
+                onClick={() => openRegisterItem(item.id, location.id)}
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-base break-words">
+                        {item.name}
                       </span>
-                    )}
+                      {item.isSample && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                          style={{
+                            background: "var(--accent)",
+                            color: "var(--on-accent)",
+                          }}
+                        >
+                          Sample
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className="text-sm mt-0.5 block"
+                      style={{ color: "var(--muted)" }}
+                    >
+                      {location.name} · {location.kind}
+                    </span>
+                    <span className="text-base mt-1 block tabular-nums font-semibold">
+                      {fmtQtyUnit(onHand, item.unit)} on hand
+                    </span>
+                    <span
+                      className="text-xs mt-0.5 block"
+                      style={{ color: "var(--muted)" }}
+                    >
+                      {levelLine(level.reorderLevel, level.targetQty)}
+                    </span>
                   </span>
-                  <span
-                    className="text-sm mt-0.5 block"
-                    style={{ color: "var(--muted)" }}
-                  >
-                    {location.name} · {location.kind}
-                  </span>
-                  <span className="text-base mt-1 block tabular-nums font-semibold">
-                    {fmtQtyUnit(onHand, item.unit)} on hand
-                  </span>
-                  <span
-                    className="text-xs mt-0.5 block"
-                    style={{ color: "var(--muted)" }}
-                  >
-                    {levelLine(level.reorderLevel, level.targetQty)}
+                  <span className="shrink-0 pt-0.5">
+                    <StatusPill status={status} />
                   </span>
                 </span>
-                <span className="shrink-0 pt-0.5">
-                  <StatusPill status={status} />
-                </span>
-              </span>
-            </button>
+              </button>
+              <div className="flex gap-2 px-3 pb-3">
+                <button
+                  type="button"
+                  className="chip flex-1 justify-center"
+                  data-testid={`register-issue-${item.id}-${location.id}`}
+                  onClick={() => setMove({ type: "issue", item, location, onHand })}
+                >
+                  − Issue
+                </button>
+                <button
+                  type="button"
+                  className="chip flex-1 justify-center"
+                  data-testid={`register-delivery-${item.id}-${location.id}`}
+                  onClick={() => setMove({ type: "receipt", item, location, onHand })}
+                >
+                  + Delivery
+                </button>
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -338,6 +389,24 @@ export function RegisterHome() {
 
       <AddItemSheet opened={addItemOpen} onClosed={() => setAddItemOpen(false)} />
       <AddLocationSheet opened={addLocOpen} onClosed={() => setAddLocOpen(false)} />
+      {countOpen && countLocation && (
+        <CountSheet
+          opened
+          onClosed={() => setCountOpen(false)}
+          location={countLocation}
+        />
+      )}
+      {move && (
+        <MovementSheet
+          opened
+          onClosed={() => setMove(null)}
+          type={move.type}
+          item={move.item}
+          location={move.location}
+          onHand={move.onHand}
+          locations={locations}
+        />
+      )}
     </section>
   );
 }

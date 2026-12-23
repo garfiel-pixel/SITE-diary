@@ -1,5 +1,64 @@
 # NOTES — assumptions, verification and scope
 
+## Movements, count and variance — implemented 23 Dec 2026 (R2, gate G20)
+
+The register can now record stock and reconcile it with a physical count:
+
+- **Quick movement sheet (`src/register/MovementSheet.tsx`):** one sheet for Delivery, Issue,
+  Return, Adjust and Move (transfer). The type comes from the button that opened it; the common
+  path is three taps (button → qty chip 1/5/10/40 → Save) with no typing. “Other” opens a 56 px
+  number pad. Adjustments need a direction (+ Add / − Remove) and a reason chip; returns need a
+  note; moves pick a destination location and write a linked `transfer_out` + `transfer_in` pair.
+  Reference, docket, supplier and date sit behind “Add reference or note”. The Save button states
+  the result (`Save delivery · 10 bags`). Row-level **− Issue** / **+ Delivery** buttons on
+  Register home and the full action row (Delivery, Issue, Return, Adjust, Move, Count stock,
+  Edit) on item detail open the same sheet.
+- **6 s undo (`undoUnsyncedMovement`):** after a save the app-wide snackbar offers Undo for 6
+  seconds while the row is still `syncState: "pending"`. Undo deletes the row (and a transfer's
+  partner) and rebuilds the affected balances from the remaining movements in one transaction.
+  If any row is already synced it refuses with `already_synced` and the snackbar says “Already
+  synced — use Reverse instead”. `clearUndoIf(key)` only clears the snackbar it owns.
+- **Reversal (`ReverseSheet.tsx`):** posted mistakes are corrected with a reversal row and a
+  reason, never an edit. The Reverse button appears on ledger rows where `checkReversible`
+  allows it: not on reversals, not on count-generated adjustments (`countId`), not on rows
+  already reversed, and on opening stock only while it is the only movement. Quick reason chips
+  plus a free-text reason.
+- **Stock count (`CountSheet.tsx`, `startCount` / `postCount` / `cancelCount`):** opening the
+  sheet snapshots the active items at the location with `expected = balance` and
+  `baseMovementSeq = locationMovementSeq(...)`. The counter changes only the lines that differ;
+  variance updates live and every non-zero line needs a reason chip (wastage, unrecorded use,
+  counting error, other, correcting prior count). Posting runs in one transaction over the
+  register tables: it re-checks the location cursor (a movement since the count started returns
+  `count_stale` with “Stock moved since this count started — recount or review.”), requires a
+  valid reason, rejects a duplicate `clientId` (`<count.clientId>:<itemId>`) and negative
+  stock, writes one adjustment row per non-zero line (with `countId`), updates balances and
+  flips the count to `posted` with `postedAt`. Closing or cancelling deletes the draft; a
+  posted count cannot be cancelled or posted again. “Recount now” cancels the stale draft and
+  starts a fresh snapshot.
+- **Variance report (`VarianceReport.tsx`, `buildVarianceReport`, `varianceReportCsv`):**
+  `#/register/variance`, reached from Register home. For one location and date range it lists
+  each posted-count line with opening, received, issued (from the ledger up to the count date,
+  excluding count-generated adjustments), expected, counted, variance, variance %, reason and
+  counted by. Totals reconcile the summed variance against the ledger's count-generated
+  adjustments (`Matches ledger` / `Does not match ledger`). Copy CSV or download
+  `variance-<location>-<from>-<to>.csv` (TOTAL row included). Draft counts are ignored and the
+  posted snapshot is never recomputed.
+- **Sheet history (`closeSheet` in `components/SheetWrap.tsx`):** the R2 sheets unmount when
+  they close, so their success paths pop the sheet's history entry (same as the Close button)
+  instead of unmounting with a stale entry behind them.
+- **Not in R2:** dashboard, snippets, order list (R3, G21); diary link (R4, G22); handover (R5,
+  G25); assistant (A1/A2). `features.dashboard` is still `false` and `features.assistant` still
+  `"off"`.
+- **Tests:** `scripts/ledger.test.ts` adds three G20 tests (counts/stale/reasons/atomic
+  post/duplicate `clientId`; undo only when unsynced and balance rebuild; variance report totals
+  and CSV). `e2e/g20-register-flows.spec.ts` adds three Playwright tests (movements/undo/move/
+  reversal; count/stale/post/variance/CSV; axe on every new sheet + variance light/dark, 56 px
+  targets, no hard-coded colours). The `register` CI shard runs both `g19` and `g20` specs;
+  `verify.mjs` `gateOrder` includes G20.
+
+**Verified 23 Dec 2026:** G20 (3 Playwright tests + 10 unit tests) passes; full `npm run verify`
+exits 0 with G0–G20 PASS; see `docs/evidence/G20.md`.
+
 ## Register foundation — implemented 23 Dec 2026 (R1, gate G19)
 
 The stock register now exists as a second local ledger beside the diary:

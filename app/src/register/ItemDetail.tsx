@@ -13,10 +13,13 @@ import type {
 } from "./types";
 import { goRegister } from "../lib/route";
 import { fmtQty, fmtQtyUnit, fmtShortDate, levelLine } from "./format";
-import { runningBalances, stockStatus } from "./ledger";
+import { checkReversible, runningBalances, stockStatus } from "./ledger";
 import { StatusPill } from "./StatusPill";
 import { EditItemSheet } from "./EditItemSheet";
 import { OpeningSheet } from "./OpeningSheet";
+import { MovementSheet, type QuickMovementType } from "./MovementSheet";
+import { CountSheet } from "./CountSheet";
+import { ReverseSheet } from "./ReverseSheet";
 
 const TYPE_LABEL: Record<StockMovement["type"], string> = {
   opening: "Opening stock",
@@ -35,6 +38,7 @@ interface ItemData {
   level: StockLevel | undefined;
   balance: StockBalance | undefined;
   movements: StockMovement[];
+  locations: StockLocation[];
 }
 
 export function ItemDetail({
@@ -45,7 +49,7 @@ export function ItemDetail({
   locationId: string;
 }) {
   const data = useLiveQuery<ItemData | undefined>(async () => {
-    const [item, location, level, balance, movements] = await Promise.all([
+    const [item, location, level, balance, movements, locations] = await Promise.all([
       db.stockItems.get(itemId),
       db.stockLocations.get(locationId),
       db.stockLevels.where("[itemId+locationId]").equals([itemId, locationId]).first(),
@@ -54,12 +58,16 @@ export function ItemDetail({
         .where("[itemId+locationId]")
         .equals([itemId, locationId])
         .toArray(),
+      db.stockLocations.toArray(),
     ]);
-    return { item, location, level, balance, movements };
+    return { item, location, level, balance, movements, locations };
   }, [itemId, locationId]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
+  const [moveType, setMoveType] = useState<QuickMovementType | null>(null);
+  const [countOpen, setCountOpen] = useState(false);
+  const [reverseTarget, setReverseTarget] = useState<StockMovement | null>(null);
 
   const rows = useMemo(
     () => (data ? runningBalances(data.movements).reverse() : []),
@@ -78,7 +86,7 @@ export function ItemDetail({
     );
   }
 
-  const { item, location, level, balance, movements } = data;
+  const { item, location, level, balance, movements, locations } = data;
   if (!item || !location) {
     return (
       <section className="max-w-3xl mx-auto" style={{ padding: "12px 12px 80px" }}>
@@ -217,6 +225,59 @@ export function ItemDetail({
         <button
           type="button"
           className="chip"
+          style={{
+            background: "var(--accent)",
+            color: "var(--on-accent)",
+            borderColor: "transparent",
+          }}
+          data-testid="item-delivery"
+          onClick={() => setMoveType("receipt")}
+        >
+          + Delivery
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="item-issue"
+          onClick={() => setMoveType("issue")}
+        >
+          − Issue
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="item-return"
+          onClick={() => setMoveType("return")}
+        >
+          + Return
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="item-adjust"
+          onClick={() => setMoveType("adjustment")}
+        >
+          Adjust
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="item-move"
+          onClick={() => setMoveType("transfer")}
+        >
+          Move
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="item-count"
+          onClick={() => setCountOpen(true)}
+        >
+          Count stock
+        </button>
+        <button
+          type="button"
+          className="chip"
           data-testid="item-edit"
           onClick={() => setEditOpen(true)}
         >
@@ -254,6 +315,8 @@ export function ItemDetail({
             ]
               .filter(Boolean)
               .join(" · ");
+            const rev = checkReversible(movement, movements, "probe");
+            const canReverse = rev.ok || rev.reason === "reason_required";
             return (
               <div
                 key={movement.id}
@@ -297,6 +360,18 @@ export function ItemDetail({
                     {extra}
                   </p>
                 )}
+                {canReverse && (
+                  <div className="flex justify-end mt-2">
+                    <button
+                      type="button"
+                      className="chip"
+                      data-testid={`ledger-reverse-${movement.id}`}
+                      onClick={() => setReverseTarget(movement)}
+                    >
+                      Reverse
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })
@@ -322,6 +397,32 @@ export function ItemDetail({
         item={item}
         locationId={locationId}
       />
+      {moveType && (
+        <MovementSheet
+          opened
+          onClosed={() => setMoveType(null)}
+          type={moveType}
+          item={item}
+          location={location}
+          onHand={onHand}
+          locations={locations}
+        />
+      )}
+      {countOpen && (
+        <CountSheet
+          opened
+          onClosed={() => setCountOpen(false)}
+          location={location}
+        />
+      )}
+      {reverseTarget && (
+        <ReverseSheet
+          opened
+          onClosed={() => setReverseTarget(null)}
+          movement={reverseTarget}
+          unit={item.unit}
+        />
+      )}
     </section>
   );
 }
