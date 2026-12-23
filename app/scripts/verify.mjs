@@ -113,8 +113,12 @@ const jsonPath = path.join(ART, "playwright.json");
 /* Remove the previous report first: if this run crashes, the gates must fail
    rather than grade last week's results. */
 fs.rmSync(jsonPath, { force: true });
+/* The full local suite (58 specs, one worker) takes about 10 minutes; give it
+   headroom over the default 10-minute run() limit so a slow machine does not
+   cut the run off at the last spec. CI runs the same specs in shards. */
 const pw = run("npx", ["playwright", "test", "--reporter=json"], {
   env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: jsonPath },
+  timeout: 1_200_000,
 });
 if (pw.status !== 0) {
   console.error(`playwright exited ${pw.status}`);
@@ -224,7 +228,7 @@ record(
 );
 
 // ---------------------------------------------------------- G13 --------
-const gateOrder = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21", "G22", "G25", "Export"];
+const gateOrder = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21", "G22", "G25", "G23", "Export"];
 const prior = new Map(results.map((r) => [r.gate, r]));
 const allOk =
   gateOrder.every((g) => prior.get(g)?.ok) &&

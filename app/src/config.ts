@@ -26,11 +26,19 @@ export const CONFIG = {
     haptics: true,
     register: true,
     dashboard: true,
-    assistant: "off" as AssistantMode,
+    assistant: "rules" as AssistantMode,
   },
 } as const;
 
 export type AssistantMode = "off" | "rules" | "on-device";
+
+/** Entry points and sheets call this so switching the flag to "off" hides
+ *  every assistant control immediately (kill switch). */
+export function assistantEnabled(
+  mode: AssistantMode = CONFIG.features.assistant
+): boolean {
+  return mode !== "off";
+}
 
 export type WeatherKey =
   | "clear"

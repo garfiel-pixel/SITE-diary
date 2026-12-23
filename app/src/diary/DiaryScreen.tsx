@@ -2,8 +2,9 @@
    and action bar. All "less work" features live here. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CONFIG } from "../config";
+import { CONFIG, assistantEnabled } from "../config";
 import type { LossKey, Unit, WeatherKey } from "../config";
+import { AssistantSheet } from "../assistant/AssistantSheet";
 import {
   db,
   reportById,
@@ -541,6 +542,8 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
     qty?: number;
   } | null>(null);
   const [jumpOpen, setJumpOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
   const savedTimer = useRef<number | undefined>(undefined);
   const deletingRef = useRef(false);
 
@@ -1394,6 +1397,18 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
       )}
 
       <div className="px-3 pt-2 flex flex-col gap-3 pb-28">
+        {assistantEnabled(CONFIG.features.assistant) && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className="chip"
+              data-testid="diary-assistant"
+              onClick={() => setAssistantOpen(true)}
+            >
+              Assistant
+            </button>
+          </div>
+        )}
         {/* 1. Project / Site / Day / Date -------------------------------- */}
         <SectionCard
           id="sec-project"
@@ -1943,6 +1958,8 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
           </div>
         )}
       </SheetWrap>
+
+      <AssistantSheet opened={assistantOpen} onClosed={closeAssistant} />
 
       {/* ===== PDF result sheet ===== */}
       <SheetWrap opened={!!pdfSheet} onClosed={() => setPdfSheet(null)} label="Report ready">

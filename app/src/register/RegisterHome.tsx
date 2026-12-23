@@ -2,8 +2,10 @@
    on-hand, unit, status pill and a Sample badge. Read-only: it never
    computes stock arithmetic itself (balances come from the ledger cache and
    status from register/ledger.ts). */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { CONFIG, assistantEnabled } from "../config";
+import { AssistantSheet } from "../assistant/AssistantSheet";
 import { db } from "../db";
 import type { StockBalance, StockItem, StockLevel, StockLocation } from "./types";
 import { deleteSampleRegister, stockStatus } from "./ledger";
@@ -39,6 +41,8 @@ export function RegisterHome() {
   const [confirmSample, setConfirmSample] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [countOpen, setCountOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
   const [move, setMove] = useState<{
     type: QuickMovementType;
     item: StockItem;
@@ -193,6 +197,16 @@ export function RegisterHome() {
         >
           Handover &amp; recovery
         </button>
+        {assistantEnabled(CONFIG.features.assistant) && (
+          <button
+            type="button"
+            className="chip"
+            data-testid="register-assistant"
+            onClick={() => setAssistantOpen(true)}
+          >
+            Assistant
+          </button>
+        )}
       </div>
 
       {hasSample && (
@@ -415,6 +429,7 @@ export function RegisterHome() {
           locations={locations}
         />
       )}
+      <AssistantSheet opened={assistantOpen} onClosed={closeAssistant} />
     </section>
   );
 }

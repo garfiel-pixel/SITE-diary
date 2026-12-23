@@ -2,8 +2,9 @@
    order list with copy/share, today's diaries and the 30-day variance line.
    Every sentence and number comes from register/selectors.ts; this component
    never computes stock arithmetic or formats its own stock wording. */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { CONFIG, assistantEnabled } from "../config";
 import { db, todayISO, type Report } from "../db";
 import type {
   StockBalance,
@@ -15,6 +16,8 @@ import type {
 } from "../register/types";
 import {
   buildDashboard,
+  describeVariance,
+  type DashboardSnapshot,
   type SnippetTone,
 } from "../register/selectors";
 import {
@@ -25,10 +28,10 @@ import {
   openVarianceReport,
 } from "../lib/route";
 import { fmtFull } from "../lib/format";
-import { fmtShortDate, fmtSigned } from "../register/format";
 import { Icon } from "../icons";
 import { CountSheet } from "../register/CountSheet";
 import { NewReportSheet } from "../diary/NewReportSheet";
+import { AssistantSheet } from "../assistant/AssistantSheet";
 
 interface OverviewData {
   items: StockItem[];
@@ -88,6 +91,27 @@ const SURFACE = {
   background: "var(--surface)",
 } as const;
 
+function VarianceCard({ snap }: { snap: DashboardSnapshot }) {
+  const v = describeVariance(snap.variance30, snap.lastCount);
+  return (
+    <div data-testid="overview-variance-kpi" className="p-3" style={SURFACE}>
+      <p className="font-semibold tabular-nums">{v.headline}</p>
+      <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+        {v.detail}
+      </p>
+      {v.lastCountLine && (
+        <p
+          className="text-xs mt-1 tabular-nums"
+          data-testid="overview-last-count"
+          style={{ color: "var(--muted)" }}
+        >
+          {v.lastCountLine}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Overview() {
   const data = useLiveQuery<OverviewData | undefined>(async () => {
     const [items, locations, levels, balances, movements, counts, reports] =
@@ -106,6 +130,8 @@ export function Overview() {
   const [copied, setCopied] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [countOpen, setCountOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
 
   const today = todayISO();
   const snap = useMemo(
@@ -414,41 +440,20 @@ export function Overview() {
             >
               Variance report
             </button>
+            {assistantEnabled(CONFIG.features.assistant) && (
+              <button
+                type="button"
+                className="chip"
+                data-testid="overview-assistant"
+                onClick={() => setAssistantOpen(true)}
+              >
+                Assistant
+              </button>
+            )}
           </div>
 
           <h3 className="font-display text-xl mb-2">Variance · 30 days</h3>
-          <div
-            data-testid="overview-variance-kpi"
-            className="p-3"
-            style={SURFACE}
-          >
-            <p className="font-semibold tabular-nums">
-              {snap.variance30.rows === 0
-                ? "No count variance posted."
-                : `${fmtSigned(snap.variance30.total)} ${snap.variance30.unit ?? ""}`.trim()}
-            </p>
-            <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-              {snap.variance30.rows === 0
-                ? "Posted counts from the last 30 days."
-                : `${snap.variance30.counts} posted ${
-                    snap.variance30.counts === 1 ? "count" : "counts"
-                  } · ${
-                    snap.variance30.reasons.map((r) => r.toLowerCase()).join(", ") ||
-                    "no reason recorded"
-                  }`}
-            </p>
-            {snap.lastCount && (
-              <p
-                className="text-xs mt-1 tabular-nums"
-                data-testid="overview-last-count"
-                style={{ color: "var(--muted)" }}
-              >
-                Last count: {snap.lastCount.locationName} ·{" "}
-                {fmtShortDate(snap.lastCount.date)} · {snap.lastCount.varianceLines}{" "}
-                variance{snap.lastCount.varianceLines === 1 ? "" : "s"}
-              </p>
-            )}
-          </div>
+          <VarianceCard snap={snap} />
         </>
       )}
 
@@ -466,6 +471,7 @@ export function Overview() {
           location={countLocation}
         />
       )}
+      <AssistantSheet opened={assistantOpen} onClosed={closeAssistant} />
     </section>
   );
 }

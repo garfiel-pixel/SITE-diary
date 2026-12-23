@@ -115,6 +115,9 @@ jobs:
           - shard: handover
             specs: >-
               e2e/g25-handover.spec.ts
+          - shard: assistant
+            specs: >-
+              e2e/g23-assistant.spec.ts
     defaults:
       run:
         working-directory: app

@@ -1,5 +1,55 @@
 # NOTES — assumptions, verification and scope
 
+## Rules assistant — implemented 23 Dec 2026 (A1, gate G23)
+
+The tiny assistant is now on by default as a **rules-only** helper (L0); the optional
+on-device model (A2) is still planned.
+
+- **Router (`src/assistant/router.ts`, pure):** `L0_ACTIONS` lists the three buttons —
+  Today’s briefing, What to order?, Explain variance. `runAssistantAction(id, snapshot)`
+  returns `{ id, title, text, snapshot }`: briefing → `snapshot.briefing`; order →
+  `snapshot.orderList.text`; variance → `describeVariance(snapshot.variance30,
+  snapshot.lastCount).sentence`. `snapshot` is the same `DashboardSnapshot` object Overview
+  renders (returned unchanged), and `text` is never reworded or recomputed here.
+- **Variance wording (`src/register/selectors.ts`):** new `describeVariance(kpi, lastCount)`
+  returns `{ headline, detail, lastCountLine, sentence }`. Overview now renders the KPI card
+  from it (same text as before) and the assistant reads `sentence`, so the dashboard and the
+  assistant always say the same thing. Examples: `No count variance posted in the last 30
+  days.` / `Count variance over the last 30 days: −4 bags — 2 posted counts · wastage. Last
+  count: Site X · 21 Dec · 1 variance.`
+- **Sheet (`src/assistant/AssistantSheet.tsx`):** opened from three entry points — Register
+  home chip `register-assistant`, Overview chip `overview-assistant`, and an in-flow
+  `diary-assistant` chip at the top of the diary form. The sheet stays mounted so
+  `SheetWrap` can return focus to its opener, but its live query only runs while the sheet is
+  open (`useLiveQuery(..., [opened])` returns early when closed), so a closed sheet adds no
+  reads or dashboard work to the diary. It loads the same tables as Overview with
+  `useLiveQuery` and builds the snapshot with `buildDashboard` (the answer is recomputed from
+  the live snapshot, so it updates when stock or diaries change while the sheet is open).
+  Buttons use the shared `chip` style with `aria-pressed` on the selected action; the answer
+  is a `role="status"` `aria-live="polite"` block with a `<pre>` of the exact selector text;
+  the note line reads “Built from live numbers, not generated guesses.”; the mode line reads
+  “Rules · offline”. Closing the sheet (Close, Escape, backdrop or Back) resets the answer
+  and returns focus to the opener. No model API, no network, no writes.
+- **Flag (`src/config.ts`):** `features.assistant` default is now `"rules"`.
+  `assistantEnabled(mode)` returns `mode !== "off"`; every entry point is wrapped in
+  `assistantEnabled(CONFIG.features.assistant)`, so switching the flag to `"off"` hides all
+  three buttons and nothing else changes. No `LanguageModel` reference exists anywhere in
+  `src/` in this build.
+- **Not in A1:** the on-device model adapter (`model.ts`), Tidy notes, Log from a note,
+  download progress (A2, G24); cloud phases.
+- **Tests:** `scripts/assistant.test.ts` (4 tests: exact selector answers and snapshot
+  identity for all three actions, quiet snapshot, exact `describeVariance` wording with and
+  without counts, flag helper and entry-point gating, no model API in `src`, no network or
+  writes in the assistant module). `e2e/g23-assistant.spec.ts` (2 Playwright tests: all three
+  actions from Register, Diary and Overview with exact strings, Overview order text match,
+  live update after adding Blocks and posting a count, offline answers, no long task,
+  keyboard-only use, focus return, axe light/dark, 56 px targets, static scans, bundle scan
+  for model APIs). CI adds a ninth e2e shard `assistant`; `verify.mjs` `gateOrder` includes
+  G23.
+
+**Verified 23 Dec 2026:** G23 (2 Playwright tests + 29 unit tests) passes; full
+`npm run verify` exits 0 with G0–G25 and G23 PASS; see `docs/evidence/G23.md`.
+
 ## Handover & recovery — implemented 23 Dec 2026 (R5, gate G25)
 
 The register can now be handed over and recovered offline:

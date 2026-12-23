@@ -18,7 +18,7 @@ import {
   stockStatus,
   type StockStatus,
 } from "./ledger.ts";
-import { fmtQty, fmtShortDate } from "./format.ts";
+import { fmtQty, fmtShortDate, fmtSigned } from "./format.ts";
 
 export const VARIANCE_WINDOW_DAYS = 14;
 export const VARIANCE_WINDOW_MS = VARIANCE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
@@ -328,6 +328,51 @@ export function summarizeDiaries(
     .map((r) => `${r.site || "No site"} · ${r.shift === "night" ? "night" : "day"} shift`)
     .join(", ");
   return { count, drafts, sentence, meta };
+}
+
+/* ---- variance explanation ---------------------------------------------- */
+
+export interface VarianceExplanation {
+  /** Big line on the Overview KPI card. */
+  headline: string;
+  /** Small line under the headline. */
+  detail: string;
+  /** Quiet last-count line, or null when no count has been posted. */
+  lastCountLine: string | null;
+  /** One plain-text explanation for the rules assistant. */
+  sentence: string;
+}
+
+/** The only place the 30-day variance KPI is worded. Overview and the rules
+ *  assistant both read this, so they always say the same thing. */
+export function describeVariance(
+  kpi: VarianceKpi,
+  lastCount: LastCount | null
+): VarianceExplanation {
+  const headline =
+    kpi.rows === 0
+      ? "No count variance posted."
+      : `${fmtSigned(kpi.total)} ${kpi.unit ?? ""}`.trim();
+  const detail =
+    kpi.rows === 0
+      ? "Posted counts from the last 30 days."
+      : `${kpi.counts} posted ${kpi.counts === 1 ? "count" : "counts"} · ${
+          kpi.reasons.map((r) => r.toLowerCase()).join(", ") || "no reason recorded"
+        }`;
+  const lastCountLine = lastCount
+    ? `Last count: ${lastCount.locationName} · ${fmtShortDate(lastCount.date)} · ${
+        lastCount.varianceLines
+      } variance${lastCount.varianceLines === 1 ? "" : "s"}`
+    : null;
+  const sentence =
+    kpi.rows === 0
+      ? `No count variance posted in the last ${VARIANCE_KPI_DAYS} days.${
+          lastCountLine ? ` ${lastCountLine}.` : ""
+        }`
+      : `Count variance over the last ${VARIANCE_KPI_DAYS} days: ${headline} — ${detail}.${
+          lastCountLine ? ` ${lastCountLine}.` : ""
+        }`;
+  return { headline, detail, lastCountLine, sentence };
 }
 
 /* ---- the dashboard snapshot -------------------------------------------- */
