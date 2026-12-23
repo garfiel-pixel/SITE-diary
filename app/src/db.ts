@@ -3,6 +3,15 @@
 
 import Dexie, { type EntityTable } from "dexie";
 import type { WeatherKey, LossKey, Unit } from "./config";
+import {
+  normalizeSiteKey,
+  normaliseShift,
+  shiftRank,
+  SITE_KEY_VERSION,
+  type Shift,
+} from "./lib/siteKey";
+
+export type { Shift };
 
 export type SyncState = "draft" | "saved" | "uploading" | "uploaded";
 
@@ -38,8 +47,11 @@ export interface Toolbox {
 export interface Report {
   id: string; // crypto.randomUUID()
   date: string; // "YYYY-MM-DD"
+  shift: Shift; // "day" | "night" — part of the business key
   project: string;
   site: string;
+  siteKey: string; // normalizeSiteKey(project, site)
+  siteKeyVersion: number;
   weather: { am: WeatherKey | null; pm: WeatherKey | null };
   timeLost: { reason: LossKey | null; hours: number };
   equipment: EquipmentRow[];
@@ -164,6 +176,28 @@ export class DiaryDB extends Dexie {
             }
           });
       });
+
+    /* v3: every report gets a business slot (siteKey, date, shift). The
+       old rows keep their ids and photos; blank project/site rows become
+       __unassigned__ until updateReportSlot() assigns them. */
+    this.version(3)
+      .stores({
+        reports: "id, date, syncState, updatedAt, siteKey, [siteKey+date+shift]",
+        photos: "id, reportId, groupId",
+        register: "id, &name",
+        memo: "[kind+value], kind, uses, lastUsed",
+        settings: "key",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("reports")
+          .toCollection()
+          .modify((report: LegacyReportV3) => {
+            report.shift = normaliseShift(report.shift);
+            report.siteKey = normalizeSiteKey(report.project ?? "", report.site ?? "");
+            report.siteKeyVersion = SITE_KEY_VERSION;
+          });
+      });
   }
 }
 
@@ -173,6 +207,14 @@ interface LegacyCrew {
   role?: string;
   count?: number;
 }
+interface LegacyReportV3 {
+  project?: string;
+  site?: string;
+  shift?: string;
+  siteKey?: string;
+  siteKeyVersion?: number;
+}
+
 interface LegacyReport {
   workforce?: {
     groups?: [string, string];
@@ -206,20 +248,220 @@ export async function bumpMemo(
   await db.memo.put({ kind, value, uses, lastUsed: Date.now(), meta: nextMeta });
 }
 
-/** Get the report for a date, if any (there is at most one per day). */
-export async function reportForDate(date: string): Promise<Report | undefined> {
-  const all = await db.reports.where("date").equals(date).toArray();
-  return all[0];
+export function reportById(id: string): Promise<Report | undefined> {
+  return db.reports.get(id);
 }
 
-/** Date (ISO) of the most recent report before `beforeDate`. */
-export async function lastReportBefore(beforeDate: string): Promise<Report | undefined> {
-  const all = await db.reports
-    .where("date")
-    .notEqual(beforeDate)
-    .sortBy("date");
-  const earlier = all.filter((r) => r.date < beforeDate);
+/** Reports for a calendar date, day shift first, then by site name. */
+export async function reportsForDate(date: string): Promise<Report[]> {
+  const all = await db.reports.where("date").equals(date).toArray();
+  return all.sort(
+    (a, b) =>
+      shiftRank(a.shift) - shiftRank(b.shift) ||
+      a.site.localeCompare(b.site) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+/** Reports currently occupying a (siteKey, date, shift) slot. */
+export async function reportsForSlot(
+  siteKey: string,
+  date: string,
+  shift: Shift
+): Promise<Report[]> {
+  return db.reports
+    .where("[siteKey+date+shift]")
+    .equals([siteKey, date, normaliseShift(shift)])
+    .toArray();
+}
+
+/** Most recent report for the same site before (date, shift), day → night. */
+export async function lastReportForSiteBefore(
+  siteKey: string,
+  date: string,
+  shift: Shift
+): Promise<Report | undefined> {
+  const all = await db.reports.where("siteKey").equals(siteKey).toArray();
+  const rank = shiftRank(shift);
+  const earlier = all.filter(
+    (r) => r.date < date || (r.date === date && shiftRank(r.shift) < rank)
+  );
+  earlier.sort(
+    (a, b) => a.date.localeCompare(b.date) || shiftRank(a.shift) - shiftRank(b.shift)
+  );
   return earlier.at(-1);
+}
+
+/** Blank report with a fresh id; slot fields are set from the inputs. */
+export function blankReport(input: {
+  project?: string;
+  site?: string;
+  date: string;
+  shift?: Shift;
+}): Report {
+  const project = (input.project ?? "").trim();
+  const site = (input.site ?? "").trim();
+  return {
+    id: crypto.randomUUID(),
+    date: input.date,
+    shift: normaliseShift(input.shift),
+    project,
+    site,
+    siteKey: normalizeSiteKey(project, site),
+    siteKeyVersion: SITE_KEY_VERSION,
+    weather: { am: null, pm: null },
+    timeLost: { reason: null, hours: 0 },
+    equipment: [],
+    materials: [],
+    workforce: { groups: ["Own crew", "Subcontractors"], a: [], b: [] },
+    wip: "",
+    visitors: "",
+    instructions: "",
+    toolbox: null,
+    recordedBy: "",
+    recordedAt: null,
+    isSample: false,
+    syncState: "draft",
+    updatedAt: Date.now(),
+  };
+}
+
+export interface NewReportInput {
+  project: string;
+  site: string;
+  date: string;
+  shift?: Shift;
+  template?: "blank" | "copy";
+  copyWip?: boolean;
+}
+
+export type CreateReportResult =
+  | { ok: true; report: Report }
+  | { ok: false; reason: "site_required" }
+  | { ok: false; reason: "slot_taken"; existingId: string };
+
+/* Slot uniqueness lives inside this read-write transaction: Dexie cannot
+   enforce a compound unique index. The siteKey is computed before the
+   transaction opens. */
+export async function createReport(input: NewReportInput): Promise<CreateReportResult> {
+  const project = input.project.trim();
+  const site = input.site.trim();
+  if (!site) return { ok: false, reason: "site_required" };
+  const date = input.date;
+  const shift = normaliseShift(input.shift);
+  const siteKey = normalizeSiteKey(project, site);
+
+  return db.transaction("rw", db.reports, async () => {
+    const clash = await db.reports
+      .where("[siteKey+date+shift]")
+      .equals([siteKey, date, shift])
+      .first();
+    if (clash) {
+      return { ok: false as const, reason: "slot_taken" as const, existingId: clash.id };
+    }
+
+    let source: Report | undefined;
+    if (input.template === "copy") {
+      const all = await db.reports.where("siteKey").equals(siteKey).toArray();
+      const rank = shiftRank(shift);
+      const earlier = all.filter(
+        (r) => r.date < date || (r.date === date && shiftRank(r.shift) < rank)
+      );
+      earlier.sort(
+        (a, b) => a.date.localeCompare(b.date) || shiftRank(a.shift) - shiftRank(b.shift)
+      );
+      source = earlier.at(-1);
+    }
+
+    const report = blankReport({ project, site, date, shift });
+    if (source) {
+      report.equipment = source.equipment.map((e) => ({ ...e, id: crypto.randomUUID() }));
+      report.workforce = {
+        groups: [source.workforce.groups[0], source.workforce.groups[1]],
+        a: source.workforce.a.map((p) => ({ ...p, id: crypto.randomUUID() })),
+        b: source.workforce.b.map((p) => ({ ...p, id: crypto.randomUUID() })),
+      };
+      report.wip = input.copyWip ? source.wip : "";
+    }
+    await db.reports.put(report);
+    return { ok: true as const, report };
+  });
+}
+
+export interface SlotInput {
+  project: string;
+  site: string;
+  date: string;
+  shift: Shift;
+}
+
+export type SlotResult =
+  | { ok: true; report: Report }
+  | { ok: false; reason: "site_required" }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "slot_taken"; existingId: string };
+
+/* The only writer of project, site, siteKey, siteKeyVersion, date and shift.
+   The key is computed before the transaction; the clash check and the write
+   share one read-write transaction, excluding the row's own id. */
+export async function updateReportSlot(id: string, input: SlotInput): Promise<SlotResult> {
+  const project = input.project.trim();
+  const site = input.site.trim();
+  if (!site) return { ok: false, reason: "site_required" };
+  const date = input.date;
+  const shift = normaliseShift(input.shift);
+  const siteKey = normalizeSiteKey(project, site);
+
+  return db.transaction("rw", db.reports, async () => {
+    const current = await db.reports.get(id);
+    if (!current) return { ok: false as const, reason: "not_found" as const };
+    const clash = await db.reports
+      .where("[siteKey+date+shift]")
+      .equals([siteKey, date, shift])
+      .first();
+    if (clash && clash.id !== id) {
+      return { ok: false as const, reason: "slot_taken" as const, existingId: clash.id };
+    }
+    const next: Report = {
+      ...current,
+      project,
+      site,
+      date,
+      shift,
+      siteKey,
+      siteKeyVersion: SITE_KEY_VERSION,
+      updatedAt: Date.now(),
+    };
+    await db.reports.put(next);
+    return { ok: true as const, report: next };
+  });
+}
+
+const CONTENT_FIELDS = [
+  "weather",
+  "timeLost",
+  "equipment",
+  "materials",
+  "workforce",
+  "wip",
+  "visitors",
+  "instructions",
+  "toolbox",
+  "recordedBy",
+  "recordedAt",
+  "isSample",
+] as const;
+
+/* Ordinary autosave: content fields only. Slot fields are never written
+   here, so a stale tab cannot undo a rename or move a report. */
+export async function saveReportContent(
+  r: Report,
+  opts?: { syncState?: SyncState }
+): Promise<void> {
+  const patch: Record<string, unknown> = { updatedAt: Date.now() };
+  for (const key of CONTENT_FIELDS) patch[key] = r[key];
+  if (opts?.syncState) patch.syncState = opts.syncState;
+  await db.reports.update(r.id, patch as Partial<Report>);
 }
 
 export function todayISO(d = new Date()): string {

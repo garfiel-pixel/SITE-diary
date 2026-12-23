@@ -45,10 +45,63 @@ jobs:
           path: app/dist
           retention-days: 7
 
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm run test:unit
+
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: core
+            specs: >-
+              e2e/g3-persistence.spec.ts
+              e2e/g6-sync.spec.ts
+              e2e/g7-gate.spec.ts
+              e2e/typing-audit.spec.ts
+          - shard: ui
+            specs: >-
+              e2e/g8-a11y.spec.ts
+              e2e/g10-controls.spec.ts
+              e2e/g11-form.spec.ts
+              e2e/g12-motion.spec.ts
+              e2e/g15-selected.spec.ts
+              e2e/g16-weather.spec.ts
+              e2e/g17-press.spec.ts
+              e2e/home-and-a11y.spec.ts
+          - shard: flows
+            specs: >-
+              e2e/g4-photos.spec.ts
+              e2e/g5-pdf.spec.ts
+              e2e/g14-workforce.spec.ts
+              e2e/export-full-form.spec.ts
+              e2e/qol-all-phases.spec.ts
+          - shard: multisite
+            specs: >-
+              e2e/g18-multisite.spec.ts
     defaults:
       run:
         working-directory: app
@@ -78,14 +131,14 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run gates
-        run: npm run test:e2e
+      - name: Run gates (${{ matrix.shard }})
+        run: npx playwright test ${{ matrix.specs }}
 
       - name: Upload failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure
+          name: playwright-failure-${{ matrix.shard }}
           path: |
             app/playwright-report
             app/test-results

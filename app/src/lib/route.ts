@@ -1,13 +1,18 @@
 /* Hash router for Pave-Con Site Diary.
-   Single source of truth for the current screen: #/ (or no hash) renders the
-   home screen, #/report/YYYY-MM-DD renders the diary editor, and anything else
-   (including an invalid or missing date) falls back to the home screen.
+   Single source of truth for the current screen:
+     #/                       home
+     #/report/:reportId       diary editor (one report per id)
+     #/date/YYYY-MM-DD        day landing (reports for that date + New report)
+     #/report/YYYY-MM-DD      legacy date link — resolved to the id route when
+                              exactly one report exists, otherwise to the date
+                              landing. Old bookmarks and PWA shortcuts keep
+                              working.
    location.hash is the only route state; browser Back/Forward, refresh and
    deep links all work. */
 
 import { flushNow } from "./autosave";
 
-export type Screen = "home" | "report";
+export type Screen = "home" | "report" | "date" | "legacy";
 
 export interface HomeRoute {
   screen: "home";
@@ -15,14 +20,27 @@ export interface HomeRoute {
 
 export interface ReportRoute {
   screen: "report";
-  /** Validated YYYY-MM-DD. Never undefined in the "report" variant. */
+  id: string;
+}
+
+export interface DateRoute {
+  screen: "date";
   date: string;
 }
 
-export type Route = HomeRoute | ReportRoute;
+/** Legacy #/report/YYYY-MM-DD waiting to resolve against Dexie. */
+export interface LegacyRoute {
+  screen: "legacy";
+  date: string;
+}
+
+export type Route = HomeRoute | ReportRoute | DateRoute | LegacyRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
-const RE_REPORT = /^\/report\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
+const RE_ID = /^[A-Za-z0-9._~-]+$/;
+const RE_LEGACY = /^\/report\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
+const RE_REPORT = /^\/report\/([^/]+)$/;
+const RE_DAY = /^\/date\/([0-9]{4}-[0-9]{2}-[0-9]{2})$/;
 
 function validDate(s: string): s is string {
   if (!RE_DATE.test(s)) return false;
@@ -40,9 +58,17 @@ function parseHash(hash: string): Route {
   if (trimmed === "" || trimmed === "/" || trimmed === "/home") {
     return { screen: "home" };
   }
-  const match = RE_REPORT.exec(trimmed);
-  if (match && validDate(match[1]!)) {
-    return { screen: "report", date: match[1]! };
+  const legacy = RE_LEGACY.exec(trimmed);
+  if (legacy && validDate(legacy[1]!)) {
+    return { screen: "legacy", date: legacy[1]! };
+  }
+  const day = RE_DAY.exec(trimmed);
+  if (day && validDate(day[1]!)) {
+    return { screen: "date", date: day[1]! };
+  }
+  const report = RE_REPORT.exec(trimmed);
+  if (report && RE_ID.test(report[1]!) && !validDate(report[1]!)) {
+    return { screen: "report", id: report[1]! };
   }
   return { screen: "home" };
 }
@@ -62,19 +88,34 @@ function flushBeforeNavigate() {
   void flushNow();
 }
 
-export function openReport(date: string): void {
-  if (!validDate(date)) return;
+export function openReport(id: string): void {
+  if (!id || !RE_ID.test(id)) return;
   flushBeforeNavigate();
-  if (location.hash === `#/report/${date}`) return;
-  history.pushState({ fromHome: true }, "", `#/report/${date}`);
+  const hash = `#/report/${id}`;
+  if (location.hash === hash) return;
+  history.pushState({ fromHome: true }, "", hash);
   notifyRoute();
 }
 
-export function replaceReport(date: string): void {
+export function openDateLanding(date: string): void {
   if (!validDate(date)) return;
   flushBeforeNavigate();
-  if (location.hash === `#/report/${date}`) return;
-  history.replaceState(history.state, "", `#/report/${date}`);
+  const hash = `#/date/${date}`;
+  if (location.hash === hash) return;
+  history.pushState({ fromHome: true }, "", hash);
+  notifyRoute();
+}
+
+/** Replace the current entry (used by the legacy resolver). */
+export function replaceWithReport(id: string): void {
+  if (!id || !RE_ID.test(id)) return;
+  history.replaceState(history.state, "", `#/report/${id}`);
+  notifyRoute();
+}
+
+export function replaceWithDateLanding(date: string): void {
+  if (!validDate(date)) return;
+  history.replaceState(history.state, "", `#/date/${date}`);
   notifyRoute();
 }
 
@@ -85,8 +126,8 @@ export function goHome(): void {
   notifyRoute();
 }
 
-/** "← All reports": use the browser's own Back when the editor was opened
- *  from home, otherwise replace the deep link with the home route. */
+/** "← All reports": use the browser's own Back when the screen was opened
+ *  from inside the app, otherwise replace the deep link with the home route. */
 export function goAllReports(): void {
   flushBeforeNavigate();
   if (history.state && history.state.fromHome) {
@@ -127,17 +168,21 @@ export function isSheetHistoryEntry(state: unknown): state is object {
 
 import { useEffect, useState } from "react";
 
+function sameRoute(a: Route, b: Route): boolean {
+  if (a.screen !== b.screen) return false;
+  if (a.screen === "report" && b.screen === "report") return a.id === b.id;
+  if (a.screen === "date" && b.screen === "date") return a.date === b.date;
+  if (a.screen === "legacy" && b.screen === "legacy") return a.date === b.date;
+  return true;
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(currentRoute());
   useEffect(() => {
     const handler = () =>
       setRoute((prev) => {
         const next = currentRoute();
-        if (prev.screen === next.screen) {
-          if (prev.screen === "home" || next.screen === "home") return prev;
-          if (prev.date === next.date) return prev;
-        }
-        return next;
+        return sameRoute(prev, next) ? prev : next;
       });
     window.addEventListener("hashchange", handler);
     window.addEventListener("popstate", handler);

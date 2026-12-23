@@ -3,6 +3,7 @@
 import { CONFIG, type Unit } from "../config";
 import type { Report, PhotoRow } from "../db";
 import { fmtDate, fmtDay } from "../lib/format";
+import { shiftLabel } from "../lib/siteKey";
 import { allPeople, personName, roleSummary } from "../lib/workforce";
 import { vfs } from "./pdfFonts";
 
@@ -164,6 +165,12 @@ export async function buildPdf(r: Report, photos: PhotoRow[]): Promise<PdfResult
             fmtDay(r.date),
             { text: "Date", bold: true },
             fmtDate(r.date),
+          ],
+          [
+            { text: "Shift", bold: true },
+            { text: shiftLabel(r.shift), colSpan: 3 },
+            {},
+            {},
           ],
         ],
       },
@@ -454,7 +461,7 @@ export async function buildPdf(r: Report, photos: PhotoRow[]): Promise<PdfResult
               color: "#0B0B0B",
             },
             {
-              text: `${r.project || "—"}  ·  ${r.site || "—"}  ·  ${fmtDate(r.date)}`,
+              text: `${r.project || "—"}  ·  ${r.site || "—"}  ·  ${fmtDate(r.date)}  ·  ${shiftLabel(r.shift)}`,
               margin: [0, 6, 0, 0],
               bold: true,
             },

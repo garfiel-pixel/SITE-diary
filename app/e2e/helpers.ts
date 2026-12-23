@@ -109,34 +109,56 @@ export async function setRecordedBy(page: Page, name: string) {
   await input.blur();
 }
 
-/** Ensures the diary editor is open for `isoDate`, starting from home when
- *  necessary. Home is the launch screen now, so old tests must navigate to the
- *  editor explicitly instead of relying on an auto-opened report. */
+/** Opens the editor or day landing for a date through the legacy date link:
+ *  one report → its id route, zero or several → the day landing. */
 export async function openEditor(page: Page, isoDate: string = TODAY_ISO) {
-  if (page.url().includes(`#/report/${isoDate}`)) {
-    await expect(
-      page.locator("#sec-project, #newday-card").first()
-    ).toBeVisible({ timeout: 15_000 });
-    return;
-  }
   await page.goto(`#/report/${isoDate}`);
   await expect(
     page.locator("#sec-project, #newday-card").first()
   ).toBeVisible({ timeout: 15_000 });
 }
 
-/** Navigates the diary to a specific ISO date, with or without a report. */
+/** Navigates to a specific ISO date (editor when one report exists, else the
+ *  day landing). */
 export async function setDate(page: Page, isoDate: string) {
-  const inEditor = await page.locator("#sec-project, #newday-card").count();
-  if (!inEditor) {
-    await openEditor(page, isoDate);
-    return;
+  await openEditor(page, isoDate);
+}
+
+/** Creates a report through the New report sheet (which must be open). */
+export async function fillNewReportSheet(
+  page: Page,
+  opts: {
+    site: string;
+    project?: string;
+    date?: string;
+    shift?: "day" | "night";
+    template?: "blank" | "copy";
   }
-  const projectHeader = page.locator("#sec-project > h2 > button");
-  if (await projectHeader.count()) await openSection(page, "sec-project");
-  const input = page.locator('input[aria-label="Date"]').first();
-  await input.fill(isoDate);
-  await page.waitForTimeout(400);
+) {
+  await expect(page.getByTestId("new-report-site")).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("new-report-site").fill(opts.site);
+  if (opts.project !== undefined) {
+    await page.getByTestId("new-report-project").fill(opts.project);
+  }
+  if (opts.date) await page.getByTestId("new-report-when").fill(opts.date);
+  if (opts.shift === "night") await page.getByTestId("new-report-shift-night").click();
+  if (opts.template === "copy") await page.getByTestId("new-report-copy").click();
+  await page.getByTestId("new-report-start").click();
+  await expect(page.locator("#sec-project")).toBeVisible({ timeout: 10_000 });
+}
+
+/** Starts a report from the current day landing or Home. */
+export async function startBlankReport(
+  page: Page,
+  site = "Site X",
+  opts: { date?: string; project?: string; shift?: "day" | "night" } = {}
+) {
+  if ((await page.getByTestId("new-report-date").count()) > 0) {
+    await page.getByTestId("new-report-date").click();
+  } else {
+    await page.getByTestId("home-new-today").click();
+  }
+  await fillNewReportSheet(page, { site, ...opts });
 }
 
 /** Waits for the 400 ms autosave to land (plus a safety margin). */
@@ -219,15 +241,15 @@ export async function revealReportActions(page: Page) {
   await expect(page.getByTestId("create-pdf")).toBeVisible({ timeout: 10_000 });
 }
 
-/** Starts today's report by copying yesterday (the demo path). */
+/** Starts today's report by copying the most recent earlier report from the
+ *  day landing (the demo path). */
 export async function copyFromYesterday(page: Page) {
-  if (!(await page.locator("#sec-project, #newday-card").count())) {
-    await openEditor(page, TODAY_ISO);
+  if (!(await page.getByTestId("copy-from-yesterday").count())) {
+    await page.goto(`#/date/${TODAY_ISO}`);
   }
   const copy = page.getByTestId("copy-from-yesterday");
-  if (await copy.count()) {
-    await copy.click();
-  }
+  await expect(copy).toBeVisible({ timeout: 10_000 });
+  await copy.click();
   await expect(page.locator("#sec-project")).toBeVisible({ timeout: 10_000 });
 }
 

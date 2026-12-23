@@ -1,5 +1,55 @@
 # NOTES — assumptions, verification and scope
 
+## Multi-site diaries — implemented 23 Dec 2026 (M1, gate G18)
+
+The diary can now hold **several reports per date** — one active report per
+`(siteKey, date, shift)`:
+
+- Routes: `#/report/:reportId` opens one report; `#/date/YYYY-MM-DD` is a day landing
+  listing that date's reports with a **New report for this date** button. Legacy
+  `#/report/YYYY-MM-DD` links resolve to the id route when exactly one report exists,
+  otherwise to the day landing.
+- Business key: `siteKey = normalizeSiteKey(project, site)` (NFKC, trim, lowercase,
+  `&` → ` and `, runs outside letters/numbers → one space, `project::site`,
+  `::site` with a blank project, `__unassigned__` when both are blank) plus `shift`
+  (`"day" | "night"`, default day) and `siteKeyVersion: 1`.
+- New report sheet: Site is required (recent chips or free text), Project prefilled,
+  Date defaults to today, Day/Night shift chips, template Blank or **Copy last at this
+  site**. A duplicate slot shows a clash view: **Open existing**, **Use night shift**
+  (day clashes only) or **Cancel**.
+- Home groups rows by date with a count; every row opens by id; the primary button is
+  always **New report**.
+- `createReport()` and `updateReportSlot()` are the only writers of `project`, `site`,
+  `siteKey`, `siteKeyVersion`, `date` and `shift`; the slot check and the write share
+  one Dexie read-write transaction. Ordinary autosave goes through
+  `saveReportContent()` (content fields only), and the editor compares slot edits
+  against the slot it last loaded, so a stale tab's content save never changes a slot
+  field renamed elsewhere.
+- Rename clash: the whole slot update aborts, the old name/key stay, and a clash sheet
+  offers Open existing, Use night shift or Keep old name. Clearing the site is refused
+  with a visible note and the previous site is kept.
+- Copy (date-landing button or sheet template) carries project, site, workforce and
+  equipment with fresh ids; weather, time lost, materials, visitors, instructions,
+  toolbox, photos and (by default) work in progress are never carried. The landing
+  button offers only the most recent earlier report (one site); the sheet's copy option
+  is scoped to the same `siteKey`, ordered date then day → night.
+- Dexie v3 is additive: existing rows keep ids and photos; `shift`/`siteKey`/
+  `siteKeyVersion` are backfilled. Before Dexie opens, `src/lib/backup.ts` copies
+  reports, memo and settings from a v2 (IndexedDB version 20) database to
+  `pavecon-site-diary-backup`; Settings offers it as a JSON download. Photos are not
+  copied because the migration does not touch them.
+- `scripts/dry-run-v3.mjs <export.json>` reports the v3 field/index changes and slot
+  collisions before shipping; `npm run test:unit` covers `normalizeSiteKey` and the
+  shift helpers.
+- CI is split: `build` (type-check + build + dist artifact), `unit`, and four parallel
+  e2e shards — `core`, `ui`, `flows`, `multisite` — instead of one serial e2e job.
+
+**Verified 23 Dec 2026:** G18 (8 Playwright tests + 4 unit tests) passes; full
+`npm run verify` exits 0 (see `docs/evidence/G18.md` and `../artifacts/gates.txt`).
+Existing specs were updated for the agreed spec change: the old `start-blank` button
+and the one-per-date Home/empty-day flow were replaced by the New report sheet and the
+day landing.
+
 ## Workforce by name — implemented 4 Nov 2026
 
 The diary now records **people first**, with a role on each person:
@@ -50,7 +100,8 @@ and 0 typed characters.
 
 - Sample project names and people are **fictional**.
 - The sample report is dated **yesterday** so the demo's “Copy from …” path is
-  available on first open. “Start blank page” is on the new-day screen.
+  available on first open. “New report” is always on Home; a day landing offers
+  “New report for this date”.
 - Sample photos are neutral placeholders generated in code (diagonal bands +
   label); no stock photography or third-party imagery.
 
@@ -71,9 +122,11 @@ and 0 typed characters.
 
 ## Behaviour decisions
 
-- Autosave debounces 400 ms and writes the whole report. There is no Save button.
-- One report per date. Copying yesterday creates the day's row immediately; Undo
-  deletes it.
+- Autosave debounces 400 ms. Content goes through `saveReportContent()`; slot fields
+  (project, site, date, shift) go through `updateReportSlot()` only. There is no Save
+  button.
+- One active report per `(siteKey, date, shift)`; two different sites or a day and a
+  night shift can share a date. Copying creates the row immediately; Undo deletes it.
 - Deleting a row/person/photo is immediate with a 6 s Undo that restores the item at
   its original position (no “Are you sure?” dialog). People are one row per person;
   role totals are derived, never stored.
@@ -118,6 +171,8 @@ and 0 typed characters.
   `pdf-gate.txt`, `pdf-page1.png`.
 - `lighthouse.txt`, `lighthouse.json`, `pwa.txt`.
 - `playwright.json` — raw gate results; `gates.txt` — final table.
+- `g18-pre-v3-backup.json`, `g18-v2-fixture.json`, `g18-v2-collision.json` — G18
+  pre-upgrade backup download and the v2→v3 dry-run fixtures.
 - `fixtures/` — 30 synthetic 12 MP JPEGs (including EXIF orientation 6).
 
 ## Gate notes
@@ -133,6 +188,15 @@ and 0 typed characters.
   3 Raker + 2 Steel fixer into five unnamed rows and keeps toolbox attendance.
 - G8 runs axe WCAG 2.0/2.1/2.2 A/AA on gate, sample form, blank form, toolbox,
   photos, result sheet and settings, light and dark: 0 serious/critical.
+- G15: radiogroups (weather, time lost, shift) have one roving tab stop, arrow keys move
+  focus and selection, and every selected chip fills, badges and keeps contrast in light
+  and dark.
+- G18: two sites same date (URLs, reload, Home grouping, landing order), duplicate
+  day slot with Open existing, night shift allowed and night duplicate blocked,
+  same-site copy (sheet and landing, no weather/wip/toolbox), legacy redirect for
+  0/1/2 reports, rename clash + blank-site refusal, stale-tab autosave, static proof
+  that `updateReportSlot()` is the only slot writer, and a real v2 (IndexedDB 20)
+  fixture upgraded to v3 with photos, pre-upgrade backup download and dry-run output.
 - G9 mobile Lighthouse: Performance 100, Accessibility 98, Best Practices 96;
   installability errors `[]`.
 - G12 reduced motion: `.roll` animation and section transition compute to

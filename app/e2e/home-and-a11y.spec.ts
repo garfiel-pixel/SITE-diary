@@ -10,6 +10,7 @@ import {
   waitSaved,
   getReports,
   waitForSeed,
+  fillNewReportSheet,
 } from "./helpers";
 
 type Page = import("@playwright/test").Page;
@@ -67,8 +68,9 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
     await expect(page.locator("#sec-project")).toHaveCount(0);
     await expect(page.getByText("No report for this date yet")).toHaveCount(0);
     await expect(page).toHaveTitle("Pave-Con Site Diary");
+    await expect(page.getByTestId("home-new-today")).toHaveText("New report");
     await expect(
-      page.getByRole("button", { name: /New report for today|Open today's report/ })
+      page.getByRole("button", { name: "New report", exact: true })
     ).toBeVisible();
 
     const reports = await getReports(page);
@@ -148,7 +150,7 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
     await expect(page).toHaveTitle("Pave-Con Site Diary");
   });
 
-  test("3.4 Visiting an empty date adds no report; Start a blank report adds exactly one", async ({
+  test("3.4 Visiting an empty date adds no report; New report adds exactly one", async ({
     page,
   }) => {
     await openHome(page);
@@ -171,17 +173,19 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
     expect(await tableCount(page, "reports")).toBe(before);
 
     await page.goto(`#/report/${future}`);
-    await page.getByTestId("start-blank").click();
+    await page.getByTestId("new-report-date").click();
+    await fillNewReportSheet(page, { site: "Site X", date: future });
     await expect(page.locator("#sec-project")).toBeVisible();
-    await expect(page.locator("#mi-project")).toBeFocused();
     await waitSaved(page);
 
     expect(await tableCount(page, "reports")).toBe(before + 1);
     const reports = await getReports(page);
-    expect(reports.filter((r) => r.date === future)).toHaveLength(1);
+    const created = reports.filter((r) => r.date === future);
+    expect(created).toHaveLength(1);
+    expect(created[0]!.site).toBe("Site X");
   });
 
-  test("3.5 The primary button opens today once and never creates a duplicate", async ({
+  test("3.5 The primary button opens the New report sheet and a duplicate is blocked", async ({
     page,
   }) => {
     await openHome(page);
@@ -190,25 +194,34 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
       (await getReports(page)).filter((r) => r.date === TODAY_ISO);
 
     expect(await todayReports()).toHaveLength(0);
-    await page.getByRole("button", { name: "New report for today" }).click();
-    await expect(
-      page.getByRole("heading", { name: "No report for this date yet", level: 2 })
-    ).toBeVisible();
-
-    await page.getByTestId("start-blank").click();
+    await page.getByRole("button", { name: "New report", exact: true }).click();
+    await fillNewReportSheet(page, { site: "Site X" });
     await expect(page.locator("#sec-project")).toBeVisible();
     await waitSaved(page);
     expect(await todayReports()).toHaveLength(1);
+    const firstId = (await todayReports())[0]!.id as string;
+    expect(page.url()).toContain(`#/report/${firstId}`);
 
     await page.getByTestId("all-reports").click();
     await expect(
-      page.getByRole("button", { name: "Open today's report" })
+      page.getByRole("heading", { name: HOME_TITLE, level: 2 })
     ).toBeVisible();
-    await page.getByRole("button", { name: "Open today's report" }).click();
+    await expect(page.getByTestId(`home-row-${TODAY_ISO}`)).toContainText("Site X");
+
+    // Same site, date and shift: the sheet blocks it and offers the existing one.
+    await page.getByRole("button", { name: "New report", exact: true }).click();
+    await expect(page.getByTestId("new-report-site")).toBeVisible();
+    await page.getByTestId("new-report-site").fill("Site X");
+    await page.getByTestId("new-report-start").click();
+    await expect(page.getByTestId("new-report-clash")).toBeVisible();
+    await expect(page.getByTestId("new-report-clash")).toContainText(
+      "already has a day report"
+    );
+    await page.getByTestId("clash-open-existing").click();
     await expect(page.locator("#sec-project")).toBeVisible();
     await waitSaved(page);
-
     expect(await todayReports()).toHaveLength(1);
+    expect(page.url()).toContain(`#/report/${firstId}`);
   });
 
   test("3.6 Sheets trap focus, close on Escape, and close with browser Back without changing the route", async ({
@@ -291,6 +304,13 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
 
       await page.getByTestId("all-reports").click();
       await page.getByTestId("home-new-today").click();
+      const newSheet = page.locator('.k-sheet[data-open="true"]');
+      await expect(newSheet).toBeVisible();
+      expect(await seriousViolations(page), `new-report sheet (${theme})`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(newSheet).toBeHidden({ timeout: 5_000 });
+
+      await page.getByTestId("home-open-other").click();
       await expect(
         page.getByRole("heading", { name: "No report for this date yet", level: 2 })
       ).toBeVisible();
@@ -378,6 +398,14 @@ test.describe("Unit 3 — home screen, back navigation and accessibility", () =>
 
     await page.getByTestId("all-reports").click();
     await page.getByTestId("home-new-today").click();
+    const newSheet = page.locator('.k-sheet[data-open="true"]');
+    await expect(newSheet).toBeVisible();
+    await assertText("new-report sheet");
+    await assertTargets("new-report sheet");
+    await page.keyboard.press("Escape");
+    await expect(newSheet).toBeHidden({ timeout: 5_000 });
+
+    await page.getByTestId("home-open-other").click();
     await expect(
       page.getByRole("heading", { name: "No report for this date yet", level: 2 })
     ).toBeVisible();

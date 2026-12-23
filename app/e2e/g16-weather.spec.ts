@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { activateDb, openSection, setDate } from "./helpers";
+import { activateDb, openSection, setDate, startBlankReport } from "./helpers";
 
 /*
   G16 — weather picker structure on a phone, tablet and desktop width:
@@ -34,7 +34,7 @@ test.describe("G16 — weather layout", () => {
 
     await activateDb(page);
     await setDate(page, BLANK_DAY);
-    await page.getByRole("button", { name: "Start a blank report" }).click();
+    await startBlankReport(page, "Site X");
     await expect(page.locator("#sec-weather")).toBeVisible();
     await openSection(page, "sec-weather");
 

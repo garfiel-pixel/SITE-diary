@@ -5,6 +5,7 @@ import {
   openSection,
   revealReportActions,
   setRecordedBy,
+  startBlankReport,
   waitSaved,
   TODAY_ISO,
   YESTERDAY_ISO,
@@ -26,8 +27,7 @@ test.describe("QOL — Phase 1–3", () => {
   });
 
   test("audit footer validation warns before creating incomplete PDF", async ({ page }) => {
-    await page.goto(`#/report/${TODAY_ISO}`);
-    await page.getByRole("button", { name: "Start a blank report" }).click();
+    await startBlankReport(page);
     await setRecordedBy(page, "Tester");
     // Leave project/site/weather/workforce/wip empty.
     await revealReportActions(page);
@@ -66,8 +66,7 @@ test.describe("QOL — Phase 1–3", () => {
   });
 
   test("smart location toggles linear and zone modes", async ({ page }) => {
-    await page.goto(`#/report/${TODAY_ISO}`);
-    await page.getByRole("button", { name: "Start a blank report" }).click();
+    await startBlankReport(page);
     await openSection(page, "sec-project");
     // Default is zone mode.
     await expect(page.getByTestId("site-mode-zone")).toHaveAttribute("aria-pressed", "true");

@@ -2,6 +2,7 @@
    invented (fictional); flagged in NOTES.md. */
 
 import { CONFIG, type Unit } from "./config";
+import { normalizeSiteKey, SITE_KEY_VERSION } from "./lib/siteKey";
 import {
   db,
   type Report,
@@ -131,8 +132,11 @@ export function newReport(date: string): Report {
   return {
     id: crypto.randomUUID(),
     date,
+    shift: "day",
     project: "",
     site: "",
+    siteKey: normalizeSiteKey("", ""),
+    siteKeyVersion: SITE_KEY_VERSION,
     weather: { am: null, pm: null },
     timeLost: { reason: null, hours: 0 },
     equipment: [],
@@ -204,8 +208,11 @@ export async function seedIfNeeded() {
   const sample: Report = {
     id: crypto.randomUUID(),
     date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+    shift: "day",
     project: "Hatfield Road Rehabilitation",
     site: "Chainage 0+400 to 0+900",
+    siteKey: normalizeSiteKey("Hatfield Road Rehabilitation", "Chainage 0+400 to 0+900"),
+    siteKeyVersion: SITE_KEY_VERSION,
     weather: { am: "clear", pm: "showers" },
     timeLost: { reason: "rain", hours: 1.5 },
     equipment,

@@ -3,19 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CONFIG } from "./config";
-import { getSetting, setSetting } from "./db";
+import { getSetting, setSetting, reportsForDate } from "./db";
 import { bootRecovery } from "./db";
 import { seedIfNeeded } from "./seed";
 import { startSync } from "./sync";
 import { ActivationGate } from "./components/ActivationGate";
 import { DiaryScreen } from "./diary/DiaryScreen";
+import { DateLanding } from "./diary/DateLanding";
 import { Home } from "./Home";
 import { SheetWrap } from "./components/SheetWrap";
 import { UndoSnackbar } from "./components/UndoSnackbar";
 import { OwnerCredit } from "./components/OwnerCredit";
 import { useUndo } from "./components/undo";
 import { Icon, ALL_ICONS } from "./icons";
-import { useRoute, replaceReport } from "./lib/route";
+import { useRoute, replaceWithReport, replaceWithDateLanding } from "./lib/route";
+import { readPreV3Backup, downloadPreV3Backup } from "./lib/backup";
 import { fmtFull } from "./lib/format";
 import { flushNow } from "./lib/autosave";
 
@@ -39,12 +41,14 @@ function LogoImage({ width = 120 }: { width?: number }) {
   );
 }
 
-/* ---- boot: recovery, seed, mock-upload listeners -------------------------- */
-void (async () => {
+/* ---- boot: recovery, seed, mock-upload listeners --------------------------
+   Called by main.tsx after the pre-v3 backup has run, so Dexie never opens
+   the database before the backup copy exists. */
+export async function bootApp(): Promise<void> {
   await bootRecovery();
   await seedIfNeeded();
   startSync();
-})();
+}
 
 /* ---- service worker (prod only): prompt the user, never auto-reload ------- */
 let showUpdateRequested: (() => void) | null = null;
@@ -177,10 +181,8 @@ function MainShell({
 
   /* route-driven title, scroll-to-top, and focus on the screen's h2 */
   useEffect(() => {
-    document.title =
-      route.screen === "report"
-        ? `Site diary — ${fmtFull(route.date)}`
-        : "Pave-Con Site Diary";
+    if (route.screen === "home") document.title = "Pave-Con Site Diary";
+    else if (route.screen === "date") document.title = `Site diary — ${fmtFull(route.date)}`;
     /* Invalid deep links render home; tidy the address so refresh/reload
        cannot land on a broken route again. */
     if (
@@ -389,7 +391,11 @@ function MainShell({
 
       <main id="main" ref={mainRef} tabIndex={-1}>
         {route.screen === "report" ? (
-          <DiaryScreen date={route.date} onDate={replaceReport} />
+          <DiaryScreen key={route.id} reportId={route.id} />
+        ) : route.screen === "date" ? (
+          <DateLanding key={route.date} date={route.date} />
+        ) : route.screen === "legacy" ? (
+          <LegacyResolver date={route.date} />
         ) : (
           <Home />
         )}
@@ -428,6 +434,32 @@ function MainShell({
   );
 }
 
+/* Legacy #/report/YYYY-MM-DD links: one report → its id route, zero or many
+   → the day landing. Old bookmarks and installed PWA shortcuts keep working. */
+function LegacyResolver({ date }: { date: string }) {
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const list = await reportsForDate(date);
+        if (!alive) return;
+        if (list.length === 1) replaceWithReport(list[0]!.id);
+        else replaceWithDateLanding(date);
+      } catch {
+        if (alive) replaceWithDateLanding(date);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [date]);
+  return (
+    <div className="max-w-3xl mx-auto p-6 text-sm" role="status" style={{ color: "var(--muted)" }}>
+      Opening {fmtFull(date)}…
+    </div>
+  );
+}
+
 /* ---- settings sheet ---------------------------------------------------------- */
 
 function SettingsSheet({
@@ -440,6 +472,17 @@ function SettingsSheet({
   theme: "auto" | "light" | "dark";
 }) {
   const [deferred, setDeferred] = useState((null as unknown as { prompt?: () => Promise<void> } | null));
+  const [hasBackup, setHasBackup] = useState(false);
+  useEffect(() => {
+    if (!opened) return;
+    let alive = true;
+    void readPreV3Backup().then((b) => {
+      if (alive) setHasBackup(!!b);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [opened]);
   const isIOS =
     /iphone|ipad|ipod/i.test(navigator.userAgent) &&
     !((navigator as { standalone?: boolean }).standalone === true) &&
@@ -497,6 +540,16 @@ function SettingsSheet({
           onClick={() => void install()}
         >
           <Icon name="download" size={16} /> Install this app
+        </button>
+      )}
+      {hasBackup && (
+        <button
+          type="button"
+          data-testid="download-backup"
+          className="chip w-full justify-center mb-2"
+          onClick={() => void downloadPreV3Backup()}
+        >
+          <Icon name="download" size={16} /> Download pre-upgrade backup
         </button>
       )}
       {isIOS && !standalone && (

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { activate, openSection } from "./helpers";
+import { activate, openSection, startBlankReport } from "./helpers";
 
 async function sliderValue(page: import("@playwright/test").Page, label: string) {
   const v = await page.locator(`[role="slider"][aria-label="${label}"]`).getAttribute("aria-valuenow");
@@ -9,7 +9,7 @@ async function sliderValue(page: import("@playwright/test").Page, label: string)
 test.describe("G10 — controls", () => {
   test("tape drag, keys, hold, 0.5 steps, no drift, numpad, stepper clamp", async ({ page }) => {
     await activate(page);
-    await page.getByTestId("start-blank").click();
+    await startBlankReport(page);
     await openSection(page, "sec-equipment");
     await page.getByRole("button", { name: "Add Paver", exact: true }).click();
 

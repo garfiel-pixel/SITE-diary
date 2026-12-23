@@ -41,6 +41,8 @@
     "artifacts": "node scripts/artifacts.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
     "test:e2e": "playwright test",
+    "test:unit": "node --test --experimental-strip-types scripts/site-key.test.ts",
+    "dry-run:v3": "node --experimental-strip-types scripts/dry-run-v3.mjs",
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {

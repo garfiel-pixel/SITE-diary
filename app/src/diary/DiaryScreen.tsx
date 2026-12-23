@@ -6,8 +6,9 @@ import { CONFIG } from "../config";
 import type { LossKey, Unit, WeatherKey } from "../config";
 import {
   db,
-  lastReportBefore,
-  reportForDate,
+  reportById,
+  saveReportContent,
+  updateReportSlot,
   shiftDate,
   todayISO,
   bumpMemo,
@@ -18,12 +19,15 @@ import {
   type MaterialRow,
   type MemoRow,
   type Report,
+  type Shift,
+  type SyncState,
 } from "../db";
-import { fmtDay, fmtFull, fmtTime, fmtBytes, fmtHours } from "../lib/format";
+import { fmtDay, fmtFull, fmtTime, fmtDate, fmtBytes, fmtHours } from "../lib/format";
 import { SEED } from "../seed";
 import { registerFlush, clearFlush, flushNow } from "../lib/autosave";
 import { importWithRecovery } from "../lib/lazy";
-import { goAllReports } from "../lib/route";
+import { goAllReports, openReport, openDateLanding } from "../lib/route";
+import { normaliseShift, shiftLabel } from "../lib/siteKey";
 import { Icon } from "../icons";
 import {
   SectionCard,
@@ -39,9 +43,14 @@ import { SmartSiteInput } from "./SmartSiteInput";
 import { showUndo, clearUndo } from "../components/undo";
 import { tick } from "../lib/haptics";
 import { SheetWrap } from "../components/SheetWrap";
+import { RadioChips, type RadioChipOption } from "../components/RadioChips";
 import { withTransition } from "../lib/vt";
 
 /* ---- label maps (single definition) ---- */
+const SHIFT_OPTIONS: readonly RadioChipOption<Shift>[] = [
+  { value: "day", label: shiftLabel("day"), testId: "report-shift-day" },
+  { value: "night", label: shiftLabel("night"), testId: "report-shift-night" },
+];
 export const WEATHER_LABELS: { key: WeatherKey; label: string; icon: string }[] = [
   { key: "clear", label: "Clear", icon: "clear" },
   { key: "partly", label: "Partly cloudy", icon: "partly" },
@@ -107,7 +116,7 @@ function toggle(
 
 /** Sticky back bar — always directly under the app header, outside the
  *  collapsible sections. Visible text, never an icon-only control. */
-function ReportBar({ date, onBack }: { date: string; onBack: () => void }) {
+function ReportBar({ report, onBack }: { report: Report; onBack: () => void }) {
   return (
     <div
       className="report-bar sticky z-40 flex items-center gap-3 px-3"
@@ -137,13 +146,26 @@ function ReportBar({ date, onBack }: { date: string; onBack: () => void }) {
         className="font-display text-base leading-tight min-w-0 break-words"
         style={{ color: "var(--on-band)" }}
       >
-        {fmtFull(date)}
+        {report.site || "No site"} · {fmtFull(report.date)}
+        <span className="block text-xs font-normal opacity-80">
+          {shiftLabel(report.shift)}
+        </span>
       </h2>
     </div>
   );
 }
 
-function DateNav({ date, onDate }: { date: string; onDate: (d: string) => void }) {
+/* In the editor the arrows open the day landing for the neighbouring date;
+   the date field changes this report's slot (and checks for a clash). */
+function DateNav({
+  date,
+  onChangeDate,
+  onOpenDate,
+}: {
+  date: string;
+  onChangeDate: (d: string) => void;
+  onOpenDate: (d: string) => void;
+}) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -153,10 +175,7 @@ function DateNav({ date, onDate }: { date: string; onDate: (d: string) => void }
           aria-label="Previous day"
           onClick={() => {
             tick();
-            withTransition(() => {
-              onDate(shiftDate(date, -1));
-              void flushNow();
-            });
+            onOpenDate(shiftDate(date, -1));
           }}
         >
           ‹
@@ -164,7 +183,7 @@ function DateNav({ date, onDate }: { date: string; onDate: (d: string) => void }
         <input
           type="date"
           value={date}
-          onChange={(e) => e.target.value && onDate(e.target.value)}
+          onChange={(e) => e.target.value && onChangeDate(e.target.value)}
           aria-label="Date"
           className="btn-56 flex-1 min-w-0 px-2"
           style={{ fontSize: 16 }}
@@ -175,10 +194,7 @@ function DateNav({ date, onDate }: { date: string; onDate: (d: string) => void }
           aria-label="Next day"
           onClick={() => {
             tick();
-            withTransition(() => {
-              onDate(shiftDate(date, 1));
-              void flushNow();
-            });
+            onOpenDate(shiftDate(date, 1));
           }}
         >
           ›
@@ -189,8 +205,7 @@ function DateNav({ date, onDate }: { date: string; onDate: (d: string) => void }
         className="chip self-start"
         onClick={() => {
           tick();
-          onDate(todayISO());
-          void flushNow();
+          onOpenDate(todayISO());
         }}
       >
         Today
@@ -469,18 +484,32 @@ function OtherSheet({
 
 /* =================== the screen =================== */
 
-export function DiaryScreen({
-  date,
-  onDate,
-  onSettings,
-}: {
-  date: string;
-  onDate: (d: string) => void;
-  onSettings?: () => void;
-}) {
+type SlotSnapshot = { project: string; site: string; date: string; shift: Shift };
+
+function slotOf(r: Report): SlotSnapshot {
+  return {
+    project: r.project.trim(),
+    site: r.site.trim(),
+    date: r.date,
+    shift: normaliseShift(r.shift),
+  };
+}
+
+export function DiaryScreen({ reportId }: { reportId: string }) {
   const [r, setR] = useState<Report | null>(null);
-  const [mode, setMode] = useState<"loading" | "ready" | "empty">("loading");
-  const [prev, setPrev] = useState<Report | null>(null);
+  const [mode, setMode] = useState<"loading" | "ready" | "missing">("loading");
+  /* Last slot this tab loaded or wrote. Autosave compares against this, not
+     against the current row, so a stale tab's content save never writes slot
+     fields changed by another tab. */
+  const slotRef = useRef<SlotSnapshot | null>(null);
+  const [clash, setClash] = useState<{
+    existingId: string;
+    project: string;
+    site: string;
+    date: string;
+    shift: Shift;
+  } | null>(null);
+  const [slotNote, setSlotNote] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState("Saved on phone");
   const [open, setOpen] = useState<Record<string, boolean>>({ "sec-project": true });
   const [pdfSheet, setPdfSheet] = useState<{ name: string; bytes: number; pages: number } | null>(null);
@@ -510,12 +539,104 @@ export function DiaryScreen({
   const SAVE_ERROR =
     "Not saved — storage problem. Export the PDF now to keep your work.";
 
+  /* Slot fields (project, site, date, shift) are written only through
+     updateReportSlot(). Content goes through saveReportContent(). Both run
+     from the same debounced save so the UI stays instant. */
+  const persistReport = useCallback(
+    async (next: Report, opts?: { syncState?: SyncState }) => {
+      const stored = await db.reports.get(next.id);
+      if (!stored) return;
+      const storedShift = normaliseShift(stored.shift);
+      const last = slotRef.current;
+      const slotChanged =
+        !last ||
+        next.project.trim() !== last.project ||
+        next.site.trim() !== last.site ||
+        next.date !== last.date ||
+        normaliseShift(next.shift) !== last.shift;
+
+      let effective: Report = next;
+      if (slotChanged) {
+        const res = await updateReportSlot(next.id, {
+          project: next.project,
+          site: next.site,
+          date: next.date,
+          shift: normaliseShift(next.shift),
+        });
+        if (!res.ok) {
+          slotRef.current = slotOf(stored);
+          if (res.reason === "slot_taken") {
+            const reverted: Report = {
+              ...next,
+              project: stored.project,
+              site: stored.site,
+              siteKey: stored.siteKey,
+              siteKeyVersion: stored.siteKeyVersion,
+              date: stored.date,
+              shift: storedShift,
+            };
+            setR((cur) => (cur && cur.id === stored.id ? { ...cur, ...reverted } : cur));
+            setClash({
+              existingId: res.existingId,
+              project: next.project,
+              site: next.site,
+              date: next.date,
+              shift: normaliseShift(next.shift),
+            });
+            await saveReportContent(reverted, opts);
+            return;
+          }
+          if (res.reason === "site_required") {
+            const reverted: Report = {
+              ...next,
+              project: stored.project,
+              site: stored.site,
+              siteKey: stored.siteKey,
+              siteKeyVersion: stored.siteKeyVersion,
+            };
+            setR((cur) => (cur && cur.id === stored.id ? { ...cur, ...reverted } : cur));
+            setSlotNote("A site is required — the previous site was kept.");
+            await saveReportContent(reverted, opts);
+            return;
+          }
+          return;
+        }
+        slotRef.current = slotOf(res.report);
+        effective = {
+          ...next,
+          project: res.report.project,
+          site: res.report.site,
+          siteKey: res.report.siteKey,
+          siteKeyVersion: res.report.siteKeyVersion,
+          date: res.report.date,
+          shift: res.report.shift,
+        };
+        setR((cur) =>
+          cur && cur.id === stored.id
+            ? {
+                ...cur,
+                project: res.report.project,
+                site: res.report.site,
+                siteKey: res.report.siteKey,
+                siteKeyVersion: res.report.siteKeyVersion,
+                date: res.report.date,
+                shift: res.report.shift,
+              }
+            : cur
+        );
+      }
+      setSlotNote(null);
+      await saveReportContent(effective, opts);
+    },
+    []
+  );
+
   registerFlush(async () => {
     window.clearTimeout(savedTimer.current);
     savedTimer.current = undefined;
     if (!r || deletingRef.current) return;
     try {
-      await db.reports.put({ ...r, updatedAt: Date.now() });
+      await persistReport(r);
       setSavedAt(`Saved on phone · ${fmtTime(Date.now())}`);
       setSaveError(null);
       announceSaveStatus(true);
@@ -526,55 +647,66 @@ export function DiaryScreen({
   });
   useEffect(() => {
     return () => {
+      /* Leaving the editor (route change or unmount): flush the pending
+         400 ms save before the screen's flush closure disappears. */
+      void flushNow();
       clearFlush();
     };
   }, []);
 
-  /* ---- load for date ---- */
+  /* ---- load by report id ---- */
   useEffect(() => {
     let alive = true;
     setMode("loading");
+    setClash(null);
+    setSlotNote(null);
     void (async () => {
-      const found = await reportForDate(date);
-      const before = await lastReportBefore(date);
+      const found = await reportById(reportId);
       if (!alive) return;
-      setPrev(before ?? null);
       if (found) {
+        slotRef.current = slotOf(found);
         setR(found);
         setMode("ready");
       } else {
+        slotRef.current = null;
         setR(null);
-        setMode("empty");
+        setMode("missing");
       }
     })();
     return () => {
       alive = false;
     };
-  }, [date]);
+  }, [reportId]);
 
-  /* ---- autosave (400 ms debounce, whole report) ---- */
-  const saveSoon = useCallback((report: Report) => {
-    window.clearTimeout(savedTimer.current);
-    savedTimer.current = window.setTimeout(async () => {
-      try {
-        await db.reports.put(report);
-        const asked = await getSetting<boolean>("persistAsked");
-        if (!asked) {
-          void navigator.storage?.persist?.();
-          await setSetting("persistAsked", true);
+  /* Title follows the loaded report's date. */
+  useEffect(() => {
+    if (r) document.title = `Site diary — ${fmtFull(r.date)}`;
+  }, [r?.date]);
+
+  /* ---- autosave (400 ms debounce, content fields + slot guard) ---- */
+  const saveSoon = useCallback(
+    (report: Report) => {
+      window.clearTimeout(savedTimer.current);
+      savedTimer.current = window.setTimeout(async () => {
+        try {
+          await persistReport(report);
+          const asked = await getSetting<boolean>("persistAsked");
+          if (!asked) {
+            void navigator.storage?.persist?.();
+            await setSetting("persistAsked", true);
+          }
+          setSavedAt(`Saved on phone · ${fmtTime(Date.now())}`);
+          setSaveError(null);
+          announceSaveStatus(true);
+        } catch {
+          /* Never claim a save that did not happen. */
+          setSaveError(SAVE_ERROR);
+          announceSaveStatus(false);
         }
-        setSavedAt(`Saved on phone · ${fmtTime(Date.now())}`);
-        setSaveError(null);
-        announceSaveStatus(true);
-      } catch {
-        /* Never claim a save that did not happen. */
-        setSaveError(
-          "Not saved — storage problem. Export the PDF now to keep your work."
-        );
-        announceSaveStatus(false);
-      }
-    }, 400);
-  }, [announceSaveStatus]);
+      }, 400);
+    },
+    [announceSaveStatus, persistReport]
+  );
 
   useEffect(() => {
     if (!saveError) return;
@@ -586,24 +718,20 @@ export function DiaryScreen({
     }
   }, [saveError]);
 
-  const leave = useCallback(async () => {
-    await flushNow();
-  }, []);
-
   const saveNow = useCallback(async () => {
     if (!r) return;
     try {
-      await db.reports.put({ ...r, updatedAt: Date.now() });
+      await persistReport(r);
       setSaveError(null);
       announceSaveStatus(true);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "storage problem";
+      const message = err instanceof Error ? err.message : "storage problem";
       setSaveError(message);
       announceSaveStatus(false);
     }
-  }, [r, announceSaveStatus]);
+  }, [r, announceSaveStatus, persistReport]);
 
+  /* Content edits only; never writes slot fields. */
   const update = useCallback(
     (patch: ((r0: Report) => Partial<Report>) | Partial<Report>) => {
       clearUndo();
@@ -611,6 +739,23 @@ export function DiaryScreen({
         if (!old) return old;
         const p = typeof patch === "function" ? patch(old) : patch;
         const next = { ...old, ...p, updatedAt: Date.now() };
+        saveSoon(next);
+        return next;
+      });
+    },
+    [saveSoon]
+  );
+
+  /* Slot edits: project, site, date, shift. Persisted through
+     updateReportSlot() by the same debounced save; a clash reverts and
+     opens the clash sheet. */
+  const updateSlot = useCallback(
+    (patch: Partial<Pick<Report, "project" | "site" | "date" | "shift">>) => {
+      clearUndo();
+      setClash(null);
+      setR((old) => {
+        if (!old) return old;
+        const next = { ...old, ...patch, updatedAt: Date.now() };
         saveSoon(next);
         return next;
       });
@@ -646,103 +791,6 @@ export function DiaryScreen({
     [r?.id]
   );
   const syncState = liveSync ?? r?.syncState ?? "draft";
-
-  /* ---- copy from yesterday (6.1) ---- */
-  const copyFromPrev = () => {
-    if (!prev) return;
-    const blank: Report = {
-      id: crypto.randomUUID(),
-      date,
-      project: prev.project,
-      site: prev.site,
-      weather: { am: null, pm: null },
-      timeLost: { reason: null, hours: 0 },
-      equipment: prev.equipment.map((e) => ({
-        id: crypto.randomUUID(),
-        name: e.name,
-        hours: e.hours,
-      })),
-      materials: [],
-      workforce: {
-        groups: [prev.workforce.groups[0], prev.workforce.groups[1]],
-        a: prev.workforce.a.map((c) => ({ ...c, id: crypto.randomUUID() })),
-        b: prev.workforce.b.map((c) => ({ ...c, id: crypto.randomUUID() })),
-      },
-      wip: carryWip ? prev.wip : "",
-      visitors: "",
-      instructions: "",
-      toolbox: null,
-      recordedBy: "",
-      recordedAt: null,
-      isSample: false,
-      syncState: "draft",
-      updatedAt: Date.now(),
-    };
-    void db.reports.put(blank);
-    setR(blank);
-    setMode("ready");
-    setOpen((o) => ({ ...o, "sec-project": true }));
-    tick();
-    const copiedId = blank.id;
-    const peopleCount = blank.workforce.a.length + blank.workforce.b.length;
-    const equipCount = blank.equipment.length;
-    const parts = [
-      "project",
-      "site",
-      peopleCount ? `${peopleCount} ${peopleCount === 1 ? "person" : "people"}` : "",
-      equipCount ? `${equipCount} ${equipCount === 1 ? "equipment" : "equipment"}` : "",
-      carryWip && blank.wip.trim() ? "work in progress" : "",
-    ].filter(Boolean);
-    showUndo({
-      key: Date.now(),
-      msg: `Copied ${parts.join(", ")} from yesterday`,
-      fn: () => {
-        void db.reports.delete(copiedId);
-        clearUndo();
-        setR(null);
-        setMode("empty");
-      },
-    });
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = document.getElementById("mi-project");
-        if (el) el.focus();
-      });
-    });
-  };
-
-  const startBlank = () => {
-    const blank: Report = {
-      id: crypto.randomUUID(),
-      date,
-      project: "",
-      site: "",
-      weather: { am: null, pm: null },
-      timeLost: { reason: null, hours: 0 },
-      equipment: [],
-      materials: [],
-      workforce: { groups: ["Own crew", "Subcontractors"], a: [], b: [] },
-      wip: "",
-      visitors: "",
-      instructions: "",
-      toolbox: null,
-      recordedBy: "",
-      recordedAt: null,
-      isSample: false,
-      syncState: "draft",
-      updatedAt: Date.now(),
-    };
-    void db.reports.put(blank);
-    setR(blank);
-    setMode("ready");
-    setOpen((o) => ({ ...o, "sec-project": true }));
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = document.getElementById("mi-project");
-        if (el) el.focus();
-      });
-    });
-  };
 
   const deleteSample = () => {
     if (!r) return;
@@ -1023,7 +1071,7 @@ export function DiaryScreen({
       };
       const out = await buildPdf(withStamp, photos);
       setR(withStamp);
-      await db.reports.put(withStamp);
+      await saveReportContent(withStamp, { syncState: withStamp.syncState });
       pdfBlobRef.current = out.blob;
       withTransition(() => setPdfSheet({ name: out.name, bytes: out.bytes, pages: out.pages }));
       tick();
@@ -1159,86 +1207,42 @@ export function DiaryScreen({
   if (mode === "loading")
     return (
       <div className="max-w-3xl mx-auto">
-        <ReportBar date={date} onBack={goAllReports} />
         <div className="p-6 text-sm" style={{ color: "var(--muted)" }}>
           <p role="status">Loading diary…</p>
         </div>
       </div>
     );
 
-  if (mode === "empty") {
+  if (mode === "missing" || !r) {
     return (
-      <div className="max-w-3xl mx-auto">
-        <ReportBar date={date} onBack={goAllReports} />
-        <div className="p-4">
-          <div className="card p-4" id="newday-card">
-            <h2
-              className="font-display text-2xl mb-1"
-              tabIndex={-1}
-              data-screen-heading
-            >
-              No report for this date yet
-            </h2>
-          <p className="text-sm mb-2" style={{ color: "var(--muted)" }}>
-            {fmtFull(date)} · {fmtDay(date)}
+      <div className="max-w-3xl mx-auto p-4">
+        <div className="card p-4" id="newday-card">
+          <h2
+            className="font-display text-2xl mb-1"
+            tabIndex={-1}
+            data-screen-heading
+          >
+            Report not found
+          </h2>
+          <p className="text-sm mb-3" style={{ color: "var(--muted)" }}>
+            This report is no longer on this phone. It may have been deleted.
           </p>
-          <div className="mb-4">
-            <DateNav date={date} onDate={onDate} />
-          </div>
-          {prev ? (
-            <>
-              <button
-                type="button"
-                data-testid="copy-from-yesterday"
-                className="w-full font-display text-2xl"
-                style={{
-                  minHeight: 64,
-                  borderRadius: 14,
-                  background: "var(--accent)",
-                  color: "var(--on-accent)",
-                  border: 0,
-                }}
-                onClick={() => {
-                  copyFromPrev();
-                  void flushNow();
-                }}
-              >
-                Copy from {fmtDay(prev.date)} ({fmtFull(prev.date).split(", ")[1]}) →
-              </button>
-              <button
-                type="button"
-                className={`chip mt-2 ${carryWip ? "on" : ""}`}
-                aria-pressed={carryWip}
-                data-testid="carry-wip"
-                onClick={() => setCarryWip((v) => !v)}
-              >
-                <Icon name={carryWip ? "check" : "plus"} size={16} />
-                Include work in progress
-              </button>
-              <p className="text-xs my-3" style={{ color: "var(--muted)" }}>
-                Carries project, site, workforce and equipment. Never weather, time lost,
-                materials, visitors, instructions, toolbox or photos. Work in progress is
-                carried only when the chip above is on.
-              </p>
-            </>
-          ) : null}
-          <button type="button" data-testid="start-blank" className="chip" onClick={() => {
-            startBlank();
-            void flushNow();
-          }}>
-            Start a blank report
+          <button
+            type="button"
+            className="chip"
+            data-testid="all-reports"
+            onClick={goAllReports}
+          >
+            ← All reports
           </button>
-        </div>
         </div>
       </div>
     );
   }
 
-  if (!r) return null;
-
   return (
     <div className="max-w-3xl mx-auto">
-      <ReportBar date={date} onBack={goAllReports} />
+      <ReportBar report={r} onBack={goAllReports} />
       <div className="sr-only" role="status" aria-live="polite" data-testid="save-status">
         {saveStatus}
       </div>
@@ -1340,7 +1344,7 @@ export function DiaryScreen({
               label="Project"
               value={r.project}
               suggestions={ranked(projMemo)}
-              onChange={(v) => update({ project: v })}
+              onChange={(v) => updateSlot({ project: v })}
             />
             <div className="flex flex-col gap-1">
               <span className="text-sm font-semibold" style={{ color: "var(--muted)" }}>
@@ -1349,13 +1353,34 @@ export function DiaryScreen({
               <SmartSiteInput
                 value={r.site}
                 suggestions={ranked(siteMemo)}
-                onChange={(v) => update({ site: v })}
+                onChange={(v) => updateSlot({ site: v })}
+              />
+              {slotNote && (
+                <p className="text-sm" role="status" data-testid="slot-note">
+                  {slotNote}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-semibold" style={{ color: "var(--muted)" }}>
+                Shift
+              </span>
+              <RadioChips
+                label="Shift"
+                value={normaliseShift(r.shift)}
+                options={SHIFT_OPTIONS}
+                onChange={(s) => updateSlot({ shift: s })}
               />
             </div>
             <p className="text-sm" style={{ color: "var(--muted)" }}>
-              Day: <b style={{ color: "var(--text)" }}>{fmtDay(date)}</b> (from the date)
+              Day: <b style={{ color: "var(--text)" }}>{fmtDay(r.date)}</b> · {fmtDate(r.date)} ·{" "}
+              {shiftLabel(r.shift)}
             </p>
-            <DateNav date={date} onDate={onDate} />
+            <DateNav
+              date={r.date}
+              onChangeDate={(d) => updateSlot({ date: d })}
+              onOpenDate={(d) => openDateLanding(d)}
+            />
           </div>
         </SectionCard>
 
@@ -1930,6 +1955,73 @@ export function DiaryScreen({
           </button>
         </div>
       )}
+
+      {/* ===== Slot clash sheet: one active report per (site, date, shift) ===== */}
+      <SheetWrap
+        opened={!!clash}
+        onClosed={() => setClash(null)}
+        label="Report already exists"
+      >
+        {clash && (
+          <div data-testid="slot-clash">
+            <span className="font-display text-2xl block mb-2">Report already exists</span>
+            <p className="font-semibold mb-1">
+              {clash.site.trim() || "This site"} already has a{" "}
+              {normaliseShift(clash.shift)} report for {fmtDate(clash.date)}
+            </p>
+            <p className="text-sm mb-3" style={{ color: "var(--muted)" }}>
+              One active report per site, date and shift. Open the existing report,
+              keep the old name, or change the shift to night.
+            </p>
+            <button
+              type="button"
+              className="w-full font-display text-xl mb-2"
+              style={{
+                minHeight: 56,
+                borderRadius: 14,
+                background: "var(--accent)",
+                color: "var(--on-accent)",
+                border: 0,
+              }}
+              data-testid="slot-clash-open"
+              onClick={() => {
+                const id = clash.existingId;
+                setClash(null);
+                openReport(id);
+              }}
+            >
+              Open existing
+            </button>
+            {normaliseShift(clash.shift) === "day" && (
+              <button
+                type="button"
+                className="chip w-full justify-center mb-2"
+                data-testid="slot-clash-night"
+                onClick={() => {
+                  const c = clash;
+                  setClash(null);
+                  updateSlot({
+                    project: c.project,
+                    site: c.site,
+                    date: c.date,
+                    shift: "night",
+                  });
+                }}
+              >
+                Use night shift
+              </button>
+            )}
+            <button
+              type="button"
+              className="chip w-full justify-center"
+              data-testid="slot-clash-keep"
+              onClick={() => setClash(null)}
+            >
+              Keep old name
+            </button>
+          </div>
+        )}
+      </SheetWrap>
     </div>
   );
 }

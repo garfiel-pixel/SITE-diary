@@ -6,6 +6,7 @@ import {
   revealReportActions,
   setDate,
   setRecordedBy,
+  startBlankReport,
   TODAY_ISO,
   YESTERDAY_ISO,
 } from "./helpers";
@@ -98,7 +99,7 @@ test.describe("G8 — accessibility", () => {
 
     // ---- blank form ----------------------------------------------------
     await setDate(page, TODAY_ISO);
-    await page.getByTestId("start-blank").click();
+    await startBlankReport(page, "Site X");
     await setTheme(page, "light");
     await scan(page, "blank form (light)");
     await setTheme(page, "dark");

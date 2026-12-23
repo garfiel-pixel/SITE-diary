@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pave-Con Site Diary — Architecture &amp; Dependency Map</title>
+<title>Pave-Con Site Diary — Architecture &amp; Delivery Map</title>
 <style>
   :root{
     --bg:#0d0d0d; --panel:#161616; --panel2:#1d1d1d; --ink:#f3f3ee;
@@ -62,10 +62,11 @@
   label.check input{accent-color:var(--accent);width:16px;height:16px}
 
   .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+  .stage > *{min-width:0}
   @media (max-width:1100px){.stage{grid-template-columns:1fr}}
   .canvas{
     background:var(--panel);border:1px solid var(--rule);border-radius:var(--radius);
-    padding:8px;overflow:auto;min-height:380px;
+    padding:8px;overflow:auto;min-height:380px;max-width:100%;overscroll-behavior-x:contain;
   }
   .canvas svg{display:block;width:100%;height:auto;min-width:820px}
   .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);padding:6px 4px 0}
@@ -104,6 +105,7 @@
   .node.sel rect.box{stroke:var(--accent);stroke-width:2.4;fill:rgba(252,229,1,.10)}
   .node.dim{opacity:.18}
   .edge{fill:none;stroke:rgba(255,255,255,.24);stroke-width:1.25;marker-end:url(#arrow);transition:opacity .15s}
+  /* Marker arrows are attached by these two classes only; if edge classes are renamed, update marker-end here too. */
   .edge.hot{stroke:var(--accent);stroke-width:2;marker-end:url(#arrowHot)}
   .edge.dim{opacity:.08}
   .edge.riskline{stroke:rgba(255,107,107,.45);stroke-dasharray:5 4}
@@ -112,6 +114,7 @@
   .stagenote{color:var(--muted);font-size:13px;margin:8px 2px 0}
 
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid2 > *{min-width:0}
   @media (max-width:900px){.grid2{grid-template-columns:1fr}}
   .card{background:var(--panel);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 18px}
   .card h3{margin-top:0}
@@ -133,6 +136,75 @@
   .chain{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--muted);line-height:1.9}
   .chain b{color:var(--ink)}
   footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--rule);color:var(--muted);font-size:12.5px}
+
+  /* ---- 23 Dec 2026 extension: register, dashboard, assistant, fix plan ---- */
+  .callout.good{border-left-color:var(--green)}
+  .callout.warn{border-left-color:var(--amber)}
+  .formula{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;line-height:1.9;
+    background:#0b0b0b;border:1px solid var(--rule);border-left:4px solid var(--green);
+    border-radius:0 var(--radius) var(--radius) 0;padding:12px 16px;margin:12px 0;color:#dcdcd2;overflow:auto;white-space:pre;
+  }
+  .formula b{color:var(--accent)}
+  .inline-rule{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:.92em;color:var(--accent);background:#0b0b0b;border:1px solid var(--rule);border-radius:6px;padding:2px 6px;line-height:1.6;white-space:normal}
+  .phonegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+  @media (max-width:980px){.phonegrid{grid-template-columns:1fr}}
+  .phone{background:#080808;border:1px solid #3a3a3a;border-radius:24px;padding:12px;min-width:0}
+  .phone .p-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;padding:2px 4px 10px}
+  .phone .p-screen{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:12px;min-height:230px;display:flex;flex-direction:column;gap:10px}
+  .phone .p-title{font-weight:800;font-size:15px;line-height:1.25}
+  .phone .p-sub{color:var(--muted);font-size:12px}
+  .phone .p-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .phone .p-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .mock-btn{appearance:none;border:1px solid var(--rule);background:var(--panel2);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:12px;font-weight:700;min-height:36px;cursor:default}
+  .mock-btn.accent{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .mock-btn.good{background:#183222;color:#a8e7b9;border-color:#2d563c}
+  .mock-btn.warn{background:#3a2a12;color:#ffd18a;border-color:#6a4a1e}
+  .mock-btn.big{font-size:16px;min-height:48px;flex:1}
+  .qty{font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .qty small{font-size:13px;font-weight:600;color:var(--muted);margin-left:4px}
+  .st{display:inline-block;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+  .st.low{background:#3a2a12;color:#ffd18a;border:1px solid #6a4a1e}
+  .st.out{background:#3a1616;color:#ffb3b3;border:1px solid #6a2a2a}
+  .st.ok{background:#183222;color:#a8e7b9;border:1px solid #2d563c}
+  .st.info{background:#1c2c3c;color:#a9cdff;border:1px solid #2f4a66}
+  .verify{display:inline-block;border-radius:999px;padding:1px 7px;margin-left:5px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#3a2a12;color:#ffd18a;border:1px solid #6a4a1e;vertical-align:1px}
+  .chips-ui{display:flex;gap:6px;flex-wrap:wrap}
+  .chips-ui span{border:1px solid var(--rule);background:var(--panel2);border-radius:999px;padding:4px 9px;font-size:11.5px;color:#d6d6cf}
+  .chips-ui span.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:800}
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .keypad span{border:1px solid var(--rule);border-radius:8px;background:var(--panel2);text-align:center;padding:6px 0;font-weight:700;font-size:13px;color:#d6d6cf}
+  .ledger{width:100%;border-collapse:collapse;font-size:12px;min-width:0}
+  .ledger th,.ledger td{padding:5px 6px;border-bottom:1px solid var(--rule);position:static;background:transparent;text-transform:none;letter-spacing:0;font-size:12px}
+  .ledger th{color:var(--muted);font-weight:700}
+  .ledger td.num,.ledger th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .ledger tr.var td{color:#ffb3b3;font-weight:700}
+  .ledger tr.total td{font-weight:800;color:var(--ink)}
+  .snippet{background:#0b0b0b;border:1px solid var(--rule);border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.5;color:#e6e6dd}
+  .snippet + .snippet{margin-top:8px}
+  .snippet b{color:var(--accent)}
+  .snippet.bad{border-color:#5a2a2a}
+  .snippet.warnb{border-color:#5a4520}
+  .snippet.goodb{border-color:#28553a}
+  .snippet small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px}
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+  @media (max-width:900px){.kpis{grid-template-columns:1fr}}
+  .kpi{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+  .kpi .k-label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
+  .kpi .k-val{font-size:24px;font-weight:800;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi .k-sub{color:var(--muted);font-size:12px}
+  .steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+  .step{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font-size:12.5px;color:#dcdcd2}
+  .step b{color:var(--accent);margin-right:4px}
+  .step-arrow{color:var(--muted);font-weight:800}
+  .src-list{margin:8px 0 0;padding-left:20px}
+  .src-list li{margin:9px 0;color:#d6d6cf}
+  .src-list a{word-break:break-word}
+  .src-list small{color:var(--muted)}
+  .small{font-size:12.5px;color:var(--muted)}
+  .tbl-tight td,.tbl-tight th{padding:8px 10px}
+  .nowrap{white-space:nowrap}
+
   @media print{
     body{background:#fff;color:#111}
     header.top,.card,.canvas,.side,.tablewrap{background:#fff;color:#111}
@@ -145,29 +217,43 @@
 <header class="top">
   <div class="inner">
     <div class="eyebrow">Pave-Con Ltd · Masterbuilders Site Diary</div>
-    <h1>Architecture &amp; dependency map</h1>
+    <h1>Architecture &amp; delivery map</h1>
     <p class="lead">
       What the app is made of today, what the paid multi-user build adds, and every place a change
       (or a failure) travels. Click any box to see its files, dependencies, dependants and failure impact.
+      Extended 23 Dec 2026 with the plan for the stock <b>register</b>, the <b>dashboard</b>, a tiny
+      <b>assistant</b>, and the fix for <b>more than one diary per day</b>. The multi-site fix (M1) is
+      <b>built and verified</b>; register, dashboard and assistant remain planned.
     </p>
     <div class="meta">
-      Generated 30 November 2026 · calibrated to build directive v3 · static, self-contained file (no network, no CDN) ·
-      code baseline <code>7bb9c78</code> · CI green · deployed 30 Nov 2026
+      Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
+      <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
       <span class="pill warn">Cloud layers are planned, not deployed</span>
-      <span class="pill">Decisions locked in directive v3</span>
-      <span class="pill warn">Bindings not provisioned yet</span>
+      <span class="pill ok">M1 built: many diaries per day (G18)</span>
+      <span class="pill warn">Register · dashboard · assistant: planned</span>
+      <span class="pill ok">CI split: build + unit + 4 e2e shards</span>
+      <span class="pill">Re-review fixes applied 23 Dec 2026</span>
     </div>
     <nav class="toc" aria-label="On this page">
       <a href="#map">Dependency map</a>
+      <a href="#register">Register</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#ai">Tiny AI</a>
+      <a href="#multisite">Multi-site fix</a>
       <a href="#contracts">Shared contracts</a>
       <a href="#risk">Bug-risk register</a>
       <a href="#pdf">Why the PDF failed</a>
       <a href="#login">Manager login</a>
+      <a href="#access">Access &amp; sync</a>
       <a href="#locked">Locked decisions</a>
       <a href="#order">Build order</a>
+      <a href="#skills">Skills</a>
+      <a href="#plan">New build plan</a>
+      <a href="#upgrades">Later upgrades</a>
+      <a href="#sources">Sources</a>
       <a href="#ready">Readiness</a>
     </nav>
   </div>
@@ -178,20 +264,23 @@
   <p class="note">
     Read the graph left to right: an arrow means <b>“depends on / calls”</b>. Red outlines are the
     places where a single failure stops the user. Dashed boxes in the cloud views are not built yet.
-    The reviewed plan is <a href="./SCALABILITY_PLAN.md">SCALABILITY_PLAN.md</a>, its corrections are
-    <a href="./SCALABILITY_REVIEW.md">SCALABILITY_REVIEW.md</a>, and the earlier revised plan is
-    <a href="./ARCHITECTURE_PLAN.md">ARCHITECTURE_PLAN.md</a>.
-    <b>Implementation is governed by build directive v3</b> (30 Nov 2026): this page is calibrated to it, and
-    where the two disagree the directive wins.
+    The reviewed plan is <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/docs/SCALABILITY_PLAN.md" target="_blank" rel="noopener">SCALABILITY_PLAN.md</a>, its corrections are
+    <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/docs/SCALABILITY_REVIEW.md" target="_blank" rel="noopener">SCALABILITY_REVIEW.md</a>, and the earlier revised plan is
+    <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/docs/ARCHITECTURE_PLAN.md" target="_blank" rel="noopener">ARCHITECTURE_PLAN.md</a>.
+    <b>Implementation is governed by build directive v3</b> (30 Nov 2026): this page is calibrated to it.
+    Precedence and known corrections live in one dated block: <a href="#errata">Errata &amp; source of truth</a>.
   </p>
 
   <h2 id="map">Dependency map</h2>
-  <p class="note">Three views: what ships now, the target with cloud sync and manager access, and the manager sign-in path step by step.</p>
+  <p class="note">Six views: what ships now, the target with cloud sync and manager access, the manager sign-in path step by step, the two planned additions (register + dashboard, assistant) and the multi-site diary fix, which is now built.</p>
 
   <div class="tabs" role="tablist" aria-label="Architecture views">
-    <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="stage" data-graph="current">As built (today)</button>
-    <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="stage" data-graph="target">Cloud target (planned)</button>
-    <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="stage" data-graph="login">Manager login flow</button>
+    <button class="tab" role="tab" id="tab-current" aria-selected="true" aria-controls="graphPanel" data-graph="current">As built (today)</button>
+    <button class="tab" role="tab" id="tab-target" aria-selected="false" aria-controls="graphPanel" data-graph="target">Cloud target (planned)</button>
+    <button class="tab" role="tab" id="tab-login" aria-selected="false" aria-controls="graphPanel" data-graph="login">Manager login flow</button>
+    <button class="tab" role="tab" id="tab-register" aria-selected="false" aria-controls="graphPanel" data-graph="register">Register + dashboard (planned)</button>
+    <button class="tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="graphPanel" data-graph="assistant">Assistant (planned)</button>
+    <button class="tab" role="tab" id="tab-multisite" aria-selected="false" aria-controls="graphPanel" data-graph="multisite">Multi-site fix (built)</button>
   </div>
 
   <div class="toolbar">
@@ -204,10 +293,11 @@
     </div>
   </div>
 
-  <div class="stage" id="stage">
+  <div class="stage" id="graphPanel" role="tabpanel" aria-label="Dependency graph view">
     <div>
-      <div class="canvas" id="canvas" role="img" aria-label="Architecture dependency graph"></div>
+      <div class="canvas" id="canvas"></div>
       <div class="legend" id="legend"></div>
+      <p class="hint" style="margin:6px 4px 0">Wide graphs scroll sideways inside the frame on narrow screens; the inspector stays beside the graph on desktop and below it on phones.</p>
     </div>
     <aside class="side" id="side" aria-live="polite">
       <div class="kicker">Inspector</div>
@@ -217,6 +307,627 @@
     </aside>
   </div>
   <p class="stagenote" id="stageNote"></p>
+
+  <h2 id="register">Register — stock that explains every bag</h2>
+  <p class="note">
+    The diary answers <b>“what happened on site today?”</b>. The register answers <b>“what is on site, and where did
+    every bag go?”</b>. It is <b>event-driven, not daily</b>: a delivery, an issue, a transfer, a return or a count.
+    Nobody has to “update stock” every evening. It is a second ledger beside the diary, not another section of the daily form.
+  </p>
+
+  <div class="callout good">
+    <p><b>The one rule:</b> <span class="inline-rule">On hand = Opening + Deliveries + Returns + Transfers in − Issues − Transfers out + Adjustments</span></p>
+    <p>No screen ever types over “on hand”. Every change is a movement row. The balance is calculated from the rows, so any
+    number can be explained. A correction is a new row, never an edit to history.</p>
+  </div>
+
+  <div class="formula"><b>Expected (system)</b> = ledger balance at the moment a count starts
+<b>Variance</b>          = Counted − Expected        (positive = surplus, negative = shortage)
+<b>Posting a count</b>   = one Adjustment movement per item with a non-zero variance
+<b>Order suggestion</b>  = max(0, targetQty − onHand) when onHand ≤ reorderLevel</div>
+
+  <h3>Worked example — 120 bags of cement at Site X</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Date</th><th>Event</th><th>Type</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th>Why it is here</th></tr></thead>
+      <tbody>
+        <tr><td>01 Dec</td><td>Opening stock</td><td><code>opening</code></td><td class="num">40</td><td class="num">—</td><td class="num">40</td><td>Counted when the item was added</td></tr>
+        <tr><td>05 Dec</td><td>Delivery, docket 8841</td><td><code>receipt</code></td><td class="num">100</td><td class="num">—</td><td class="num">140</td><td>Supplier delivery logged at the gate</td></tr>
+        <tr><td>06–20 Dec</td><td>Issued to crews (4 issues)</td><td><code>issue</code></td><td class="num">—</td><td class="num">120</td><td class="num">20</td><td>Four taps, no daily stock take</td></tr>
+        <tr><td>21 Dec</td><td>Count says 18 on the pallet</td><td><code>count</code></td><td class="num">—</td><td class="num">—</td><td class="num">20 expected</td><td>Snapshot of the system number before counting</td></tr>
+        <tr class="var"><td>21 Dec</td><td>Variance −2 bags</td><td><code>adjustment</code></td><td class="num">—</td><td class="num">2</td><td class="num">18</td><td>Reason: wastage / breakage. Recorded, not hidden</td></tr>
+        <tr class="total"><td>22 Dec</td><td>Delivery, docket 8902</td><td><code>receipt</code></td><td class="num">40</td><td class="num">—</td><td class="num">58</td><td>The register continues from the counted truth</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="margin-top:8px">If a crew takes 5 bags and nobody records it, the next count finds −5. If it is noticed the same day, use
+  <b>Adjust</b> with a reason — do not edit an old issue. A posted variance is never deleted; a later count or a reversal supersedes it.</p>
+
+  <h3>What the three core screens feel like</h3>
+  <div class="phonegrid">
+    <div class="phone">
+      <div class="p-top"><span>Register · Site X</span><span>LOW</span></div>
+      <div class="p-screen">
+        <div class="p-row"><div><div class="p-title">Cement</div><div class="p-sub">Site X · 10 bags</div></div><span class="st low">Low</span></div>
+        <div class="qty">10<small>bags on hand</small></div>
+        <div class="p-sub">Reorder at 15 · order up to 40</div>
+        <div class="p-btns">
+          <button class="mock-btn warn big" type="button">− Issue</button>
+          <button class="mock-btn good big" type="button">+ Delivery</button>
+        </div>
+        <div class="p-btns"><button class="mock-btn big" type="button">Count stock</button><button class="mock-btn big" type="button">Move</button></div>
+        <div class="p-sub">Last movement: issued 10 bags · 20 Dec</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Issue · Site X</span><span>Today</span></div>
+      <div class="p-screen">
+        <div class="p-title">Issue cement</div>
+        <div class="chips-ui"><span class="on">Cement</span><span>Site X</span><span>Today</span></div>
+        <div class="qty">10<small>bags</small></div>
+        <div class="chips-ui"><span>1</span><span>5</span><span class="on">10</span><span>40</span></div>
+        <div class="keypad"><span>7</span><span>8</span><span>9</span><span>4</span><span>5</span><span>6</span><span>1</span><span>2</span><span>3</span></div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">Save issue · 10 bags</button></div>
+        <div class="p-sub">Reference and note are optional. No typing needed for common amounts.</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Stock count · Site X</span><span>21 Dec</span></div>
+      <div class="p-screen">
+        <div class="p-title">Count cement</div>
+        <table class="ledger">
+          <tbody>
+            <tr><td>System expected</td><td class="num">20 bags</td></tr>
+            <tr><td>Counted on site</td><td class="num">18 bags</td></tr>
+            <tr class="var"><td>Variance</td><td class="num">−2 bags</td></tr>
+          </tbody>
+        </table>
+        <div class="p-sub">Reason for the difference</div>
+        <div class="chips-ui"><span class="on">Wastage</span><span>Unrecorded use</span><span>Counting error</span><span>Other</span></div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">Post count</button></div>
+        <div class="p-sub">Posting writes one adjustment row and locks the count.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Data model — six tables, one canonical ledger</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Table</th><th>Key fields</th><th>Rule</th><th>If it goes wrong</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b><code>stockItems</code></b><br><span class="small">catalogue</span></td>
+          <td><code>id</code>, <code>name</code>, <code>unit</code>, <code>category</code>, <code>active</code>, <code>isSample</code></td>
+          <td>One unit per item. The unit locks once any movement exists; quick chips are multiples of that unit.</td>
+          <td>Two units for one item (bags and pallets) make every total wrong. Convert on paper, record in the stock unit.</td>
+        </tr>
+        <tr>
+          <td><b><code>stockLocations</code></b><br><span class="small">site / yard / store</span></td>
+          <td><code>id</code>, <code>name</code>, <code>kind</code>, <code>siteKey?</code>, <code>active</code></td>
+          <td>Reuses the site identity from the multi-site fix. A site can also have its own store; a central yard is a location too.</td>
+          <td>A typo creates a second location and splits the balance. Pick from the list; free text only on first create.</td>
+        </tr>
+        <tr>
+          <td><b><code>stockLevels</code></b><br><span class="small">thresholds</span></td>
+          <td><code>id</code>, <code>[itemId+locationId]</code>, <code>reorderLevel</code>, <code>targetQty</code>, <code>supplier</code>, <code>active</code></td>
+          <td>Per item per location. <code>reorderLevel = 0</code> means “no alert yet”; <code>targetQty</code> is the “order up to” number.</td>
+          <td>Without a reorder level the dashboard cannot warn. The add-item sheet asks for it once and shows the suggestion preview.</td>
+        </tr>
+        <tr>
+          <td><b><code>stockMovements</code></b><br><span class="small">the ledger</span></td>
+          <td><code>id</code>, <code>clientId</code>, <code>itemId</code>, <code>locationId</code>, <code>date</code>, <code>type</code>, <code>qty</code>, <code>unit</code>, <code>reference</code>, <code>party</code>, <code>note</code>, <code>reportId?</code>, <code>transferId?</code>, <code>createdAt</code>, <code>recordedBy</code>, <code>reversesId?</code>, <code>syncState</code> <span class="small">(queue only)</span></td>
+          <td>Append-only. Never updated in place. <code>clientId</code> is the idempotency key for cloud sync. <code>qty</code> is always positive; the type decides the sign. <code>syncState</code> is transport-only: <code>pending | uploading | uploaded | failed</code> — it never decides whether a movement counts.</td>
+          <td>Editing rows destroys the audit trail. Use a reversal row. A retry without <code>clientId</code> duplicates stock. A UI that hides a movement until it syncs breaks offline trust.</td>
+        </tr>
+        <tr>
+          <td><b><code>stockCounts</code></b><br><span class="small">physical count</span></td>
+          <td><code>id</code>, <code>clientId</code>, <code>locationId</code>, <code>date</code>, <code>countedBy</code>, <code>baseMovementSeq</code>, <code>lines[{itemId, expected, counted, variance, reason}]</code>, <code>status: draft|posted</code>, <code>postedAt</code>, <code>syncState</code> <span class="small">(queue only)</span></td>
+          <td>Stores the expected snapshot and the location’s movement sequence at the start of the count. Posting is one transaction: count row + adjustment movements, only if the current sequence still equals <code>baseMovementSeq</code>. <code>status</code> is ledger state; <code>syncState</code> is transport. Local shape is one <code>stockCounts</code> row: header fields plus <code>lines[{itemId, expected, counted, variance, reason}]</code>, <code>baseMovementSeq</code> and <code>status: draft|posted</code>; D1 normalises the same shape to header + lines.</td>
+          <td>If expected is recomputed after posting, later backdated entries change history. If stock moved while the count was open, posting against the stale snapshot hides a real movement; block and ask for a re-count or a review.</td>
+        </tr>
+        <tr>
+          <td><b><code>stockBalances</code></b><br><span class="small">derived cache</span></td>
+          <td><code>[itemId+locationId]</code>, <code>onHand</code>, <code>movementSeq</code>, <code>lastMovementAt</code></td>
+          <td>Projection only. <code>rebuildBalances()</code> recomputes every row from <code>stockMovements</code>; <code>movementSeq</code> is the count-base cursor. The dashboard reads this for speed.</td>
+          <td>Hand-editing this is lying. A test asserts rebuild == incremental for random ledgers.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Movement types — every button does one honest thing</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Button on screen</th><th><code>type</code></th><th>Balance effect</th><th>When it is used</th><th>Guard</th></tr></thead>
+      <tbody>
+        <tr><td><b>Opening stock</b></td><td><code>opening</code></td><td>+ qty</td><td>When an item is first added at a location</td><td>One per item + location. Reversible only while it is the only movement; otherwise correct with an adjustment or a count.</td></tr>
+        <tr><td><b>+ Delivery</b></td><td><code>receipt</code></td><td>+ qty</td><td>Supplier drop, docket or transfer in</td><td>Positive qty; optional docket reference and supplier chip</td></tr>
+        <tr><td><b>− Issue</b></td><td><code>issue</code></td><td>− qty</td><td>Crew takes bags to use</td><td>Blocked if qty &gt; on hand; message says count or log the delivery first</td></tr>
+        <tr><td><b>Return unused</b></td><td><code>return</code></td><td>+ qty</td><td>Unused bags come back to the store</td><td>Note required; no link check against a prior issue in v1</td></tr>
+        <tr><td><b>Move</b></td><td><code>transfer_out</code> + <code>transfer_in</code></td><td>− qty / + qty</td><td>Yard to Site X, or Site X to Site Y</td><td>Two linked rows with the same <code>transferId</code> in one transaction; both or neither. No partial/in-transit state in v1.</td></tr>
+        <tr><td><b>Adjust</b></td><td><code>adjustment</code></td><td>± qty</td><td>Explicit correction when the book is known to be wrong</td><td>Reason chip required; cannot make stock negative; reversible with a reason (unless it came from a count)</td></tr>
+        <tr><td><b>Count stock</b></td><td><code>adjustment</code> (batch)</td><td>moves balance to counted</td><td>Scheduled or spot physical count</td><td>Snapshot expected + <code>baseMovementSeq</code>; reason required for every non-zero variance; posted once; never reversed individually</td></tr>
+        <tr><td><b>Reverse</b></td><td><code>reversal</code></td><td>opposite of original</td><td>A posted mistake is corrected without deleting history</td><td>Links <code>reversesId</code>; reason required. Not for another reversal, a count-generated adjustment, or an opening that is no longer the only movement.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <p><b>Transfers have no “in transit” balance in v1.</b> Both rows are written in one local transaction, so the bags leave the
+    source and arrive at the destination at the same moment. If a future cloud phase needs a real in-transit state (dispatch
+    now, receive later), it must be a separate <code>inTransit</code> bucket: excluded from both locations’ on-hand, shown on the
+    dashboard as “20 bags in transit — Yard → Site X, dispatched 22 Dec”, and never issuable until a receive action posts the
+    <code>transfer_in</code> row. Do not fake it by leaving the transfer half-written.</p>
+  </div>
+  <div class="callout">
+    <p><b>Counts are corrected by a new count, not by reversing one line.</b> A count-generated adjustment is immutable. If the
+    count was wrong, post a new count (new <code>postedAt</code>, reason <code>correcting prior count</code>) which snapshots the
+    current system balance and moves it to the true counted quantity. The first count and its variance stay visible, so the
+    correction is auditable. A stale <code>baseMovementSeq</code> blocks the post with “stock moved since this count started —
+    recount or review”; it never silently absorbs the other movement. Manual adjustments (not from a count) may be reversed once
+    with a reason.</p>
+  </div>
+
+  <h3>Making recording a breeze — buttons first, typing only for the number</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>Interaction rules</h3>
+      <ul>
+        <li><b>Three-tap common path:</b> Register → item → Issue/Delivery → qty chip (1, 5, 10, 40) → Save. No typing for common amounts.</li>
+        <li><b>Big number pad</b> only when the amount is not a chip; the field opens with the keypad and the Save button shows the result (“Save issue · 10 bags”).</li>
+        <li><b>Defaults are already chosen:</b> today, the current location, the last supplier/reference. Change them with chips, not forms.</li>
+        <li><b>Recent and pinned items</b> at the top of the Register home; cement is one tap away on every site.</li>
+        <li><b>Undo for 6 seconds</b> while a movement is unsynced; after that, Reverse. A posted count is never silently changed.</li>
+        <li><b>Reference, note and photo are optional</b> and collapsed. Required fields are item, quantity, location and type — nothing else.</li>
+        <li><b>56 px targets, tabular numbers, no layout shift</b>; status is text + icon, never colour alone. Same design tokens as the diary.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Domain guards (enforced in <code>register/ledger.ts</code>)</h3>
+      <ul>
+        <li><b>No negative stock in v1.</b> An issue larger than the balance is blocked: “Only 10 bags recorded at Site X. Count stock or record the delivery first.”</li>
+        <li><b>One unit per item.</b> Once a movement exists the unit cannot change; the form disables it and explains why.</li>
+        <li><b>Backdating before a posted count</b> asks for confirmation and shows which count it will affect; the count snapshot still protects the reported variance.</li>
+        <li><b>Delete an item only if it has no movements.</b> Otherwise deactivate it; history stays readable.</li>
+        <li><b>Sample data is badged SAMPLE</b> and excluded from real totals. Deleting the sample location/items removes them from the dashboard.</li>
+        <li><b>Idempotent writes:</b> every create gets a UUID <code>clientId</code>; a retried sync cannot add the same bag twice.</li>
+        <li><b>One rebuild function:</b> <code>rebuildBalances()</code> recomputes the cache from movements; dashboard and reports never do their own sum.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Variance report — where the missing bags show up</h3>
+  <p class="note">
+    A simple table for a date range and location: item, opening, received, issued, expected, counted, variance, variance as a
+    percentage of throughput, reason and who counted. It is generated from posted counts and the ledger; it is not a separate
+    data entry screen. Export as CSV / copy text in v1; a branded PDF can reuse the existing PDF pipeline later. A manager
+    can see the same numbers from D1 once cloud sync exists.
+  </p>
+
+  <h3>Relationship to the diary</h3>
+  <div class="callout warn">
+    <p><b>No silent double entry.</b> The diary’s “Materials delivered” rows are free-text daily notes; they are not reliable stock
+    events. In phase R4, a material row that matches a stock item by id gets a <b>“Take from stock”</b> chip which opens the
+    Issue sheet with <code>reportId</code> pre-linked. Saving is still a separate, explicit action. The diary never auto-deducts
+    the register, and the register never edits the diary.</p>
+  </div>
+
+  <h2 id="dashboard">Dashboard — one glance, one sentence</h2>
+  <p class="note">
+    A single field-facing screen that answers “what needs me today?” in plain sentences. It is <b>computed, not written by a
+    model</b>: one function turns the ledger into the sentence, and the same function feeds the item card, the order list and
+    the assistant. If the sentence is wrong, there is one place to fix it.
+  </p>
+
+  <h3>The snippet rules</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Condition (per item + location)</th><th>Tone</th><th>Sentence</th></tr></thead>
+      <tbody>
+        <tr><td><code>onHand ≤ 0</code></td><td><span class="st out">Out</span></td><td><b>Cement · Site X</b> — out of stock. Order about 40 bags now.</td></tr>
+        <tr><td><code>0 &lt; onHand ≤ reorderLevel</code></td><td><span class="st low">Low</span></td><td><b>Cement · Site X</b> — 10 bags left, below reorder level 15. Order about 30 bags.</td></tr>
+        <tr><td>Non-zero count variance posted in the last 14 days <span class="small">(window by <code>postedAt</code>, not the physical date)</span></td><td><span class="st info">Variance</span></td><td><b>Cement · Site X</b> — count on 21 Dec found 2 bags short (wastage).</td></tr>
+        <tr><td>Nothing wrong</td><td><span class="st ok">OK</span></td><td>All stocked at Site X. No count variance posted in the last 14 days.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="margin-top:8px">Order suggestion is shown only when <code>targetQty &gt; onHand</code>; otherwise the card says “Set an order-up-to quantity” instead of inventing a number.
+  The 14-day variance window uses the count’s <code>postedAt</code> timestamp so a backdated count still surfaces when it is posted; the sentence prints the physical count date (“count on 21 Dec”).</p>
+
+  <div class="phonegrid">
+    <div class="phone">
+      <div class="p-top"><span>Overview</span><span>Wed 23 Dec</span></div>
+      <div class="p-screen">
+        <div class="p-sub">NEEDS ATTENTION</div>
+        <div class="snippet warnb"><b>Cement · Site X</b> — 10 bags left, below reorder level 15. Order about 30 bags.<small>Last movement: issued 10 bags · 20 Dec</small></div>
+        <div class="snippet bad"><b>Cement · Yard</b> — out of stock. Order about 40 bags now.</div>
+        <div class="p-btns"><button class="mock-btn accent" type="button">Copy order list</button><button class="mock-btn" type="button">Share</button></div>
+        <div class="p-sub">TODAY</div>
+        <div class="snippet goodb">2 diaries today · 1 draft still on this phone<small>Site X · day shift, Site Y · night shift</small></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Order list</span><span>Text</span></div>
+      <div class="p-screen">
+        <div class="p-title">ORDER LIST — 23 Dec</div>
+        <div class="snippet">Site X<br>• Cement × 30 bags (10 on hand, reorder at 15)<br><br>Yard<br>• Cement × 40 bags (out of stock)</div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">Copy</button><button class="mock-btn big" type="button">Share</button></div>
+        <div class="p-sub">Copy to WhatsApp or a supplier message. The app never places an order by itself.</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Overview</span><span>Nothing low</span></div>
+      <div class="p-screen">
+        <div class="snippet goodb"><b>All stocked.</b> No item is at or below its reorder level.<small>2 locations · 6 items tracked</small></div>
+        <div class="p-sub">TODAY</div>
+        <div class="snippet goodb">1 diary today · saved on this phone<small>Last count: Site X · 21 Dec · 1 variance</small></div>
+        <div class="p-btns"><button class="mock-btn big" type="button">New diary</button><button class="mock-btn big" type="button">Log stock</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="k-label">Low or out</div><div class="k-val">2 items</div><div class="k-sub">Cement at Site X and Yard</div></div>
+    <div class="kpi"><div class="k-label">Diaries today</div><div class="k-val">2</div><div class="k-sub">1 draft, 1 saved — more than one site is allowed</div></div>
+    <div class="kpi"><div class="k-label">Variance · 30 days</div><div class="k-val">−2 bags</div><div class="k-sub">One posted count · wastage</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>What the dashboard is</h3>
+      <ul>
+        <li><b>Field overview, local and offline.</b> It reads this phone’s Dexie ledger with <code>useLiveQuery</code>; no network, no login.</li>
+        <li><b>One screen, no charts in v1.</b> “Needs attention” cards, today’s diary status, and three quick actions: New diary, Log stock, Count stock.</li>
+        <li><b>One selector module</b> (<code>src/register/selectors.ts</code>) returns status, snippet, order quantity and order list. The assistant imports the same module.</li>
+        <li><b>Every card opens the thing it talks about:</b> item detail, the count sheet, or the diary for that date.</li>
+        <li><b>Offline and empty states are first-class:</b> “No stock tracked yet — add cement at Site X” and “No diaries today — New report”.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What it is not (yet)</h3>
+      <ul>
+        <li><b>Not the manager dashboard.</b> The cloud manager view (P8) reads D1 through the scoped API; it is a different screen and a different data source.</li>
+        <li><b>Not a forecasting engine.</b> No demand prediction, safety-stock formula or lead-time model in v1. Reorder level and order-up-to are set by the user; the reorder-point formula is documented for a later “suggest levels” feature.</li>
+        <li><b>Not a procurement system.</b> No purchase orders, approvals, supplier portal or price comparison. It produces a copyable list.</li>
+        <li><b>Not a notification daemon.</b> No push notifications in v1; the banner is there when the app opens. Background push can come with the cloud PWA phase.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="ai">Tiny assistant — rules first, model optional</h2>
+  <p class="note">
+    The request is a small assistant in the background that makes basic tasks easier. The reliable version of that is
+    <b>not a chatbot</b>. It is a rules engine that already knows the numbers, with an optional on-device model that only
+    helps with words. The assistant never invents a quantity and never saves anything without a confirm tap.
+  </p>
+
+  <div class="callout">
+    <p><b>Principle:</b> <b>numbers come from code; words may come from a model. AI proposes, the supervisor confirms.</b>
+    A phone with no model gets the full rules experience; a supported desktop browser can additionally tidy notes and turn a
+    typed sentence into a draft movement.</p>
+  </div>
+
+  <h3>Three layers — only the first two are in this plan</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Layer</th><th>What it does</th><th>Where it runs</th><th>Availability today</th><th>Data leaves device?</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>L0 · Rules assistant</b><br><span class="st ok">v1 · ships</span></td>
+          <td>Today’s briefing from the dashboard snapshot; “What should I order?”; variance summary; suggested quick chips from memo; copy-from-last-report at this site; “All match” in a stock count.</td>
+          <td>Plain TypeScript in the app bundle. No model, no download, no network.</td>
+          <td>Every device, every browser, offline. This is what the user experiences by default.</td>
+          <td>No</td>
+        </tr>
+        <tr>
+          <td><b>L1 · On-device model</b><br><span class="st info">optional · flag</span></td>
+          <td>“Tidy my notes” (WIP, visitors, instructions); “Summarise today” in clearer prose; “Note → draft movement” (e.g. “received 40 bags cement at Site X today”); “Suggest a toolbox topic” from weather and work type.</td>
+          <td>Browser built-in model through the Prompt API (Chrome desktop; Edge experimental), behind an adapter and <code>features.assistant = "on-device"</code>.</td>
+          <td>Desktop Chrome 138+ with 22 GB free and &gt; 4 GB VRAM (or 16 GB RAM + 4 cores); not Android/iOS, not in Web Workers. Works offline after the one-time download. <span class="verify">VERIFY</span></td>
+          <td>No — inference is on the device; the model is downloaded once from the browser vendor.</td>
+        </tr>
+        <tr>
+          <td><b>L2 · Cloud model</b><br><span class="st out">not v1</span></td>
+          <td>Delivery-docket photo OCR, weekly manager summaries, cross-site anomaly detection. Useful, but a different product promise.</td>
+          <td>Worker proxy to a hosted model; API key stays server-side; explicit opt-in per org.</td>
+          <td>Not built, not budgeted. Needs privacy/legal sign-off (GH6) and a cost cap before it can exist.</td>
+          <td>Yes — so it stays off until explicitly agreed.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What the assistant sheet looks like (L0 + L1 draft)</h3>
+  <div class="phonegrid">
+    <div class="phone">
+      <div class="p-top"><span>Assistant</span><span>Rules · offline</span></div>
+      <div class="p-screen">
+        <div class="p-title">What do you need?</div>
+        <div class="p-btns"><button class="mock-btn big" type="button">Today’s briefing</button><button class="mock-btn big" type="button">What to order?</button></div>
+        <div class="p-btns"><button class="mock-btn big" type="button">Explain variance</button><button class="mock-btn big" type="button">Tidy notes</button></div>
+        <div class="snippet">Site X has 2 items to watch. Cement is down to 10 bags (reorder at 15) — order about 30 bags. One diary is still a draft on this phone.</div>
+        <div class="p-sub">Built from live numbers, not generated guesses.</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Assistant</span><span>Draft · check</span></div>
+      <div class="p-screen">
+        <div class="p-title">Log from a note</div>
+        <div class="snippet">“Received 40 bags cement at Site X today.”</div>
+        <table class="ledger">
+          <tbody>
+            <tr><td>Type</td><td class="num">Delivery</td></tr>
+            <tr><td>Item</td><td class="num">Cement</td></tr>
+            <tr><td>Quantity</td><td class="num">40 bags</td></tr>
+            <tr><td>Location</td><td class="num">Site X</td></tr>
+          </tbody>
+        </table>
+        <div class="p-btns"><button class="mock-btn big" type="button">Edit</button><button class="mock-btn accent big" type="button">Confirm &amp; save</button></div>
+        <div class="p-sub">Nothing is saved until Confirm. Unclear items are asked, not guessed.</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Diary · WIP</span><span>Draft from assistant</span></div>
+      <div class="p-screen">
+        <div class="p-title">Tidy my notes</div>
+        <div class="p-sub">Before</div>
+        <div class="snippet">milld base course 0+400 to 0+650, rain stopped 2 hrs, truck late</div>
+        <div class="p-sub">After — same facts, no new claims</div>
+        <div class="snippet">Milled base course from 0+400 to 0+650. Rain stopped work for 2 hours. One truck arrived late.</div>
+        <div class="p-btns"><button class="mock-btn big" type="button">Discard</button><button class="mock-btn accent big" type="button">Use this text</button></div>
+        <div class="p-sub">The original stays in undo; the supervisor can edit every word.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Platform facts checked on 23 December 2026 <span class="verify">VERIFY at build</span></h3>
+  <p class="note">These are documented limits on the date checked, not constants. Implementation must feature-detect
+  (<code>LanguageModel.availability()</code> with the same options used for <code>create()</code>) and never hardcode browser
+  versions, VRAM/disk thresholds or user-agent strings. Re-check the vendor docs at build time and record the browser version
+  in the gate evidence; a failed probe always falls back to L0.</p>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Platform</th><th>What the docs say (VERIFY)</th><th>What it means for this app</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>Chrome Prompt API</b> (Gemini Nano) <span class="verify">VERIFY</span></td>
+          <td>Desktop Chrome 138+ on Windows, macOS 13+, Linux, or ChromeOS Plus. Not Chrome for Android, iOS or Web Workers. At least 22 GB free disk and &gt; 4 GB VRAM (or 16 GB RAM + 4 cores). One-time model download needs an unmetered connection; prompting then works offline; model may be evicted below 10 GB free. <code>LanguageModel.availability()</code> returns <code>available</code>, <code>downloadable</code>, <code>downloading</code> or <code>unavailable</code>; <code>responseConstraint</code> accepts a JSON schema; session creation needs user activation.</td>
+          <td>Good for an optional desktop helper, never the only path. The field phone will normally show L0 only. The model is not precached and not bundled; no Web Worker use. Feature-detect the API and its availability; do not gate on UA or a hardcoded version.</td>
+        </tr>
+        <tr>
+          <td><b>Microsoft Edge Prompt API</b> <span class="verify">VERIFY</span></td>
+          <td>Experimental developer preview (Edge 158+), Aion Instruct 2.3B, Windows/macOS/Linux x64, ≥ 20 GB free, ≥ 3 GB VRAM, origin trial; invisible watermark on free-form output; not documented for PWAs specifically.</td>
+          <td>Support through the same adapter if it is present, but do not design around it. Chrome is the reference; everything else falls back to L0. Experimental status can change without notice.</td>
+        </tr>
+        <tr>
+          <td><b>WebLLM / Transformers.js</b> (bring-your-own model) <span class="verify">VERIFY</span></td>
+          <td>Runs small models in the browser on WebGPU, but the model must be downloaded and cached (hundreds of MB), WebGPU is mandatory for WebLLM, mobile support is not guaranteed, and service-worker lifecycles are browser-managed.</td>
+          <td>Not in v1. It competes with photos for storage, adds a cold start and battery cost, and would fail on phones that lack the GPU/memory headroom. Revisit only if an on-device spike on the real target phones passes.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Guardrails — non-negotiable</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>Product rules</h3>
+      <ul>
+        <li><b>No autonomous writes.</b> The assistant can draft a movement, a note or a summary; a person taps Confirm / Use this text.</li>
+        <li><b>Numbers are never generated.</b> Quantities, balances, variances and order suggestions come from <code>selectors.ts</code>; the model only phrases them.</li>
+        <li><b>Draft → validate → confirm.</b> Model output for a movement must match a JSON schema, then an existing item, location and unit; otherwise it is rejected with a retry.</li>
+        <li><b>No new facts.</b> “Tidy notes” may fix spelling, punctuation and order, but may not add weather, hours, names or reasons. The prompt says so and the UI shows before/after.</li>
+        <li><b>Feature flag and kill switch:</b> <code>features.assistant</code> = <code>"off" | "rules" | "on-device"</code>; default <code>"rules"</code>. If the model is unavailable, downloading, slow or errors, the sheet silently stays at L0.</li>
+        <li><b>Label it:</b> generated text is marked “Draft from assistant” until the user accepts it; the diary stores what the user accepted, not a hidden AI edit.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Engineering rules</h3>
+      <ul>
+        <li><b>Adapter boundary:</b> <code>src/assistant/model.ts</code> exposes <code>probe()</code>, <code>tidy()</code>, <code>summarise()</code>, <code>draftMovement()</code>; tests mock this module. No component calls <code>LanguageModel</code> directly.</li>
+        <li><b>Lazy and tiny:</b> the adapter is a dynamic import only when the flag is on-device and a session is available; no model weights in the bundle or precache.</li>
+        <li><b>Session hygiene:</b> one session, abort on sheet close, timeout, destroy after idle, cap input length, never send photos in v1.</li>
+        <li><b>Minimal context:</b> send only the text being tidied and the minimum catalogue fields needed; no worker names or phone numbers in prompts unless the note itself contains them (on-device only).</li>
+        <li><b>Deterministic first in tests:</b> every L0 string is snapshot-tested; the L1 adapter is tested with mocks for available, downloadable, unavailable, timeout and malformed JSON. CI never downloads a model.</li>
+        <li><b>No model in a Web Worker</b> in v1 because Chrome does not expose the Prompt API there; if the API changes, reassess.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p><b>Why not just put a small LLM in the app?</b> The field device is a phone. Today’s browser built-in models are desktop-only,
+    and downloading a separate 0.5B+ model would cost hundreds of megabytes, battery and a cold start on the devices that need
+    the app most. The rules layer delivers the user’s example — “10 cement remaining for Site X, order some” — with zero model,
+    zero network and zero hallucination risk. The model is an optional upgrade for desktop note-taking, not the foundation.</p>
+  </div>
+
+  <h2 id="multisite">Fix — more than one diary per day</h2>
+  <p class="note">
+    <b>Reported:</b> “I can only log one site diary per day.” This was a real bug, and it was not a database limit.
+    Dexie keys reports by <code>id</code>; <code>date</code> is only an index, so the store can hold several reports for one date.
+    The <b>router and lookup collapsed them</b>: the route carried only a date, and <code>reportForDate()</code> returned the first row.
+    Home also hid the “New” path once today had one report.
+  </p>
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — M1, gate G18 PASS.</b> What shipped: <code>app/src/lib/siteKey.ts</code> (<code>normalizeSiteKey</code>, shift helpers),
+    Dexie v3 with <code>shift</code>/<code>siteKey</code>/<code>siteKeyVersion</code> and the <code>[siteKey+date+shift]</code> index,
+    <code>createReport()</code> and <code>updateReportSlot()</code> with the slot check and write inside one transaction,
+    content-only <code>saveReportContent()</code>, <code>#/report/:id</code> and <code>#/date/:date</code> routes with a legacy resolver,
+    grouped Home, the New report sheet, the date landing, same-site copy, the clash sheets, the pre-upgrade backup
+    (<code>app/src/lib/backup.ts</code>), the dry-run script (<code>app/scripts/dry-run-v3.mjs</code>) and unit tests
+    (<code>app/scripts/site-key.test.ts</code>). Evidence: <code>docs/evidence/G18.md</code>; tests: <code>app/e2e/g18-multisite.spec.ts</code>.
+    CI is split into <code>build</code>, <code>unit</code> and four parallel e2e shards (core / ui / flows / multisite).</p>
+  </div>
+
+  <h3>The exact chain in the pre-fix code (baseline <code>7bb9c78</code>)</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Where</th><th>What it does today</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>app/src/Home.tsx:29-30, 51-53</code></td><td><code>hasToday = reports.some(r =&gt; r.date === today)</code>; the primary button becomes “Open today’s report” and calls <code>openReport(today)</code>.</td><td>Once one report exists for today, there is no way to start a second.</td></tr>
+        <tr><td><code>app/src/Home.tsx:142</code></td><td>Every saved row calls <code>openReport(r.date)</code>.</td><td>Two rows with the same date both open the first one.</td></tr>
+        <tr><td><code>app/src/lib/route.ts:25, 43-46</code></td><td>The only report route is <code>#/report/YYYY-MM-DD</code>; there is no report id or site in the hash.</td><td>The URL cannot address a specific report.</td></tr>
+        <tr><td><code>app/src/db.ts:209-213</code></td><td><code>reportForDate()</code> runs <code>where("date").equals(date).toArray()</code> and returns <code>all[0]</code>.</td><td>A second same-date row is stored but unreachable; edits go to the first.</td></tr>
+        <tr><td><code>app/src/diary/DiaryScreen.tsx:533-553</code></td><td>On load, the editor looks up the report by <code>date</code> only.</td><td>Refreshing a second report lands on the first; deep links collide.</td></tr>
+        <tr><td><code>app/src/diary/DiaryScreen.tsx:650-735</code></td><td><code>copyFromPrev</code> and <code>startBlank</code> create a fresh <code>id</code>, but the route still points at the date.</td><td>The new row exists, yet the next load resolves the older row for that date.</td></tr>
+        <tr><td><code>app/src/db.ts:216-223</code></td><td><code>lastReportBefore()</code> ignores project and site.</td><td>“Copy from yesterday” can copy another site’s report.</td></tr>
+        <tr><td><code>app/src/diary/DiaryScreen.tsx:146-185</code></td><td><code>DateNav</code> arrows and date picker call <code>onDate(...)</code>, which navigates to another date.</td><td>In a multi-report world, “next day” must not silently move the current report or jump to another site’s day.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout danger">
+    <p><b>Conclusion:</b> when a second row does exist today — a second tab, a draft created before a reload, or an import — it is
+    unreachable and every edit resolves the first row for that date. The fix is to give each report an address and a business
+    key, then make Home, copy-from and date changes respect both.</p>
+  </div>
+
+  <h3>Target model</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Concern</th><th>Today</th><th>After the fix</th></tr></thead>
+      <tbody>
+        <tr><td><b>Route</b></td><td><code>#/report/YYYY-MM-DD</code></td><td><code>#/report/:reportId</code> for the editor; <code>#/date/YYYY-MM-DD</code> for a day landing (reports for that day + “New report for this date”). <code>#/</code> stays Home.</td></tr>
+        <tr><td><b>Legacy links</b></td><td>The only link format.</td><td><code>#/report/YYYY-MM-DD</code> resolves: one report → replace with its id; none or several → date landing. Old bookmarks and PWA shortcuts keep working.</td></tr>
+        <tr><td><b>Business key</b></td><td>None; effectively <code>date</code>.</td><td><code>(siteKey, date, shift)</code>. <code>shift</code> is <code>"day" | "night"</code>, default <code>"day"</code>. <code>siteKey = normalizeSiteKey(project, site)</code> with a stored <code>siteKeyVersion: 1</code>; exact rules below. Until the cloud site registry supplies a real <code>siteId</code>.</td></tr>
+        <tr><td><b>New report</b></td><td>One tap: today or nothing.</td><td>“New report” sheet: Site (required; pick an existing one or type a new one), Project (prefilled), Date (default today), Shift chips, Template (Blank / Copy last report at this site). Creating opens <code>#/report/:id</code>.</td></tr>
+        <tr><td><b>Home</b></td><td>Flat list; one button per date.</td><td>Grouped by date with a count (“Wed 23 Dec · 2 reports”); every row opens by <code>id</code> and shows site, project, shift and transport state (from <code>syncState</code>, not the cloud lifecycle). Primary action is always “New report”, never “Open today’s report”.</td></tr>
+        <tr><td><b>Duplicate rule</b></td><td>Implicitly one per date.</td><td>One active report per <code>(siteKey, date, shift)</code>. A clash opens a sheet: “Open existing” or “Change shift”. Two different sites on the same day are normal. Slot fields change only through <code>updateReportSlot()</code>.</td></tr>
+        <tr><td><b>Copy from</b></td><td>Any report before this date.</td><td>Most recent report for the <b>same site</b> before <code>(date, shift)</code> in day → night order. A night shift can copy the same day’s day shift; a different site is never offered.</td></tr>
+        <tr><td><b>Changing date</b></td><td><code>DateNav</code> navigates to another date.</td><td>Date is an explicit field on the report; changing it re-checks the slot and warns on clash. Prev/next day arrows open the date landing for that site, not a silent move. No cross-site jump.</td></tr>
+        <tr><td><b>PDF</b></td><td>Built from the loaded report.</td><td>Unchanged renderer; header adds the shift. Each report still produces its own PDF.</td></tr>
+        <tr><td><b>Cloud key</b></td><td>Planned <code>(org, site, date, shift)</code>.</td><td>Same shape; <code>siteKey</code> is mapped to <code>siteId</code> during the registry migration. D1 partial unique index on <code>(org_id, site_id, date, shift)</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3><code>normalizeSiteKey()</code> — exact rules, versioned</h3>
+  <p class="note">
+    The key must be deterministic before any transaction starts. It is a <b>text normaliser, not fuzzy matching</b>: a typo still
+    creates a new site until the cloud registry exists, but casing, spacing, punctuation and “&amp;” cannot split one site.
+  </p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Rules (<code>siteKeyVersion: 1</code>)</h3>
+      <ol style="margin:8px 0 0;padding-left:20px;color:#d6d6cf">
+        <li style="margin:5px 0">Unicode NFKC, trim, lowercase the project and site strings separately.</li>
+        <li style="margin:5px 0">Replace <code>&amp;</code> with <code> and </code>.</li>
+        <li style="margin:5px 0">Replace every run of characters outside Unicode letters/numbers with one space: <code>/[^\p{L}\p{N}]+/gu</code>. So <code>Site-X</code>, <code>Site/X</code> and <code>Site  X.</code> all become <code>site x</code>.</li>
+        <li style="margin:5px 0">Collapse spaces and trim. <code>projectKey</code> and <code>siteKey</code> are never empty when a site was chosen.</li>
+        <li style="margin:5px 0">Final key = <code>projectKey + "::" + siteKey</code>; if project is blank, <code>"::" + siteKey</code>; if both are blank, <code>"__unassigned__"</code> (legacy rows only).</li>
+        <li style="margin:5px 0">Store <code>siteKeyVersion: 1</code> beside <code>siteKey</code>. A future change to these rules bumps the version and migrates rows; it never silently recomputes with new rules.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Worked examples</h3>
+      <div class="tablewrap" style="border:0;background:transparent">
+        <table class="ledger" style="min-width:0">
+          <thead><tr><th>Project</th><th>Site</th><th>Key</th></tr></thead>
+          <tbody>
+            <tr><td>Hatfield Road Rehab</td><td>Site X</td><td><code>hatfield road rehab::site x</code></td></tr>
+            <tr><td>hatfield road rehab</td><td>&nbsp;site-x.&nbsp;</td><td><code>hatfield road rehab::site x</code></td></tr>
+            <tr><td>Hatfield Road Rehab</td><td>Site X Phase 2</td><td><code>hatfield road rehab::site x phase 2</code> (distinct)</td></tr>
+            <tr><td>Hatfield &amp; Co</td><td>Yard</td><td><code>hatfield and co::yard</code></td></tr>
+            <tr><td>(blank)</td><td>Site X</td><td><code>::site x</code></td></tr>
+            <tr><td>(blank)</td><td>(blank)</td><td><code>__unassigned__</code> (legacy only)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="callout">
+    <p><b>Transaction and rename rules.</b> Compute the key <i>before</i> opening the read-write transaction. Inside the transaction,
+    re-read the row being edited, query <code>[siteKey+date+shift]</code>, exclude the row’s own id, and abort on a clash.
+    Only <code>updateReportSlot(id, {project, site, siteKey, siteKeyVersion, date, shift})</code> may change slot fields; ordinary
+    autosave writes content fields only, so a stale tab cannot overwrite a rename with an old key. If a rename collides, the whole
+    slot update aborts, the old name and key stay intact, and the clash sheet offers “Open existing”, “Keep old name” or “Change
+    shift”. Two tabs serialize on the IndexedDB transaction; the loser gets the clash sheet, never a duplicate row.</p>
+  </div>
+
+  <h3>New report sheet — three choices, then the form</h3>
+  <div class="phonegrid">
+    <div class="phone">
+      <div class="p-top"><span>New report</span><span>Step 1</span></div>
+      <div class="p-screen">
+        <div class="p-title">Which site?</div>
+        <div class="chips-ui"><span class="on">Site X</span><span>Site Y</span><span>Hatfield Yard</span><span>+ New site</span></div>
+        <div class="p-sub">Recent sites come from reports and the register; typing a new one is allowed.</div>
+        <div class="p-title" style="margin-top:6px">When?</div>
+        <div class="chips-ui"><span class="on">Wed 23 Dec</span><span>Day shift</span><span>Night shift</span></div>
+        <div class="p-title" style="margin-top:6px">Start from</div>
+        <div class="chips-ui"><span class="on">Blank</span><span>Copy Site X · 22 Dec</span></div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">Start report</button></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Home</span><span>Grouped</span></div>
+      <div class="p-screen">
+        <div class="p-row"><div class="p-title">Wed 23 Dec</div><span class="st info">2 reports</span></div>
+        <div class="snippet"><b>Site X</b> · Hatfield Road Rehab<small>Day shift · Saved on phone · Draft</small></div>
+        <div class="snippet"><b>Site Y</b> · Mandeville Junction<small>Night shift · Ready to upload</small></div>
+        <div class="p-row"><div class="p-title">Tue 22 Dec</div><span class="st ok">1 report</span></div>
+        <div class="snippet"><b>Site X</b> · Hatfield Road Rehab<small>Day shift · Uploaded</small></div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">+ New report</button></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="p-top"><span>Clash</span><span>Guard</span></div>
+      <div class="p-screen">
+        <div class="p-title">Site X already has a day report for 23 Dec</div>
+        <div class="p-sub">One active report per site, date and shift. You can open it, or change the shift to night.</div>
+        <div class="p-btns"><button class="mock-btn accent big" type="button">Open existing</button><button class="mock-btn big" type="button">Use night shift</button></div>
+        <div class="p-btns"><button class="mock-btn big" type="button">Cancel</button></div>
+        <div class="p-sub">The same rule becomes the D1 partial unique index in the cloud build.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Migration and edge cases</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>Dexie v3 migration</h3>
+      <ul>
+        <li>Add <code>shift: "day"</code>, <code>siteKey: normalizeSiteKey(project, site)</code> and <code>siteKeyVersion: 1</code> to every existing report. No ids change; photos keep <code>reportId</code>.</li>
+        <li>Index <code>siteKey</code> and <code>[siteKey+date+shift]</code>; keep <code>date</code>. Dexie does not enforce compound uniqueness, so the guard lives inside the <code>createReport()</code> / <code>updateReportSlot()</code> transaction, with the key computed before it opens.</li>
+        <li>Old reports with blank project/site get <code>__unassigned__</code>; they remain editable and can be assigned later through <code>updateReportSlot()</code>.</li>
+        <li>No change to the PDF builder, photo storage or report <code>syncState</code> names in this phase. <code>syncState</code> stays transport-only; cloud revision counters arrive in P5.</li>
+        <li>Before the upgrade, offer a backup export of reports, memos and settings (photos are untouched by the additive migration). A fixture test upgrades a real v2 database (sample + two reports + photos), and a dry-run script reports the planned field/index changes before shipping.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Edge cases with a decision</h3>
+      <ul>
+        <li><b>Two sites, same day:</b> allowed; two rows, two links, two PDFs.</li>
+        <li><b>Same site, day + night:</b> allowed; the slot differs.</li>
+        <li><b>Same site, date and shift twice:</b> blocked; offer Open existing or change shift.</li>
+        <li><b>Site renamed after creation:</b> <code>updateReportSlot()</code> recomputes the key before the transaction; if it collides with another report in the same slot, the whole rename aborts and the old name/key stay. A stale tab’s autosave never writes slot fields, so it cannot undo a rename.</li>
+        <li><b>Night shift after midnight:</b> the business date is the date the supervisor chose, not the clock date; <code>shift = night</code> keeps it distinct from the day report.</li>
+        <li><b>Two tabs create or rename into the same slot:</b> the read-write transaction re-checks and serialises; the loser gets the clash sheet, not a duplicate.</li>
+        <li><b>Same name typed differently:</b> “Site X”, “site-x”, “Site  X.” normalise to the same key and clash; “Site X Phase 2” stays distinct. Typos still create a new site until the registry.</li>
+        <li><b>Sample report:</b> gets its own sample site key; copying it creates a real draft with a new id and <code>isSample: false</code>.</li>
+        <li><b>Offline:</b> every rule above is local; sync later sends <code>shift</code> and the mapped <code>siteId</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Files and gate G18</h3>
+  <p class="note">
+    Shipped: <code>app/src/db.ts</code> (v3, <code>createReport</code>, <code>updateReportSlot</code>, <code>saveReportContent</code>,
+    <code>reportsForDate</code>, <code>lastReportForSiteBefore</code>), <code>app/src/lib/siteKey.ts</code>,
+    <code>app/src/lib/backup.ts</code>, <code>app/src/lib/route.ts</code> (id route, date landing, legacy redirect),
+    <code>app/src/Home.tsx</code> (grouped list, New report button), <code>app/src/diary/DiaryScreen.tsx</code>
+    (load by id, slot guard, clash sheets, same-site copy, DateNav opens the landing), <code>app/src/diary/DateLanding.tsx</code>,
+    <code>app/src/diary/NewReportSheet.tsx</code>, <code>app/src/components/RadioChips.tsx</code> (roving-tab radiogroup for shift/template),
+    <code>app/src/App.tsx</code> (route switch, legacy resolver, backup download),
+    <code>app/src/pdf/build.ts</code> (shift in header/table), <code>app/scripts/site-key.test.ts</code>,
+    <code>app/scripts/dry-run-v3.mjs</code> and <code>app/e2e/g18-multisite.spec.ts</code>. No new dependency.
+    <b>Status:</b> G18 PASS — see <code>docs/evidence/G18.md</code>.
+  </p>
+  <div class="callout good">
+    <p><b>Why this ships first:</b> Register locations, the dashboard sentence (“Cement · Site X”) and the cloud site registry all
+    need a stable site identity. Fixing multi-site first gives them <code>siteKey</code>, the site picker and a clean report
+    address. It is also the smallest, highest-value change for the user today.</p>
+  </div>
 
   <h2 id="contracts">Shared contracts (the real coupling)</h2>
   <p class="note">
@@ -236,22 +947,22 @@
            <td>PDF sections blank; sync rejected; dashboard shows wrong totals. One schema with <code>payload_schema</code> and upcasters is the fix; the server recomputes every derived total.</td>
         </tr>
         <tr>
-                     <td><b>Report status</b> <code>localRev · syncedRev · submittedRev</code> (replaces the four-state <code>syncState</code>)</td>
-           <td><code>app/src/db.ts</code>, <code>app/src/sync.ts</code></td>
-           <td>Home list labels, boot recovery, retry loop, Submit</td>
-           <td>A four-state field cannot express “edited after submit”: the UI lies about what the office has. Status is computed from the counters, and Submit creates an immutable revision.</td>
+                     <td><b>Report lifecycle (cloud)</b> <code>localRev · syncedRev · submittedRev</code>; local queue <code>syncState</code> is transport only</td>
+           <td><code>app/src/db.ts</code>, <code>app/src/sync.ts</code>, planned <code>packages/contracts</code></td>
+           <td>Home list labels, boot recovery, retry loop, Submit, manager dashboard</td>
+           <td>A four-state field cannot express “edited after submit”: the UI lies about what the office has. Lifecycle is computed from the revision counters and Submit creates an immutable revision; <code>syncState</code> only says whether a row is waiting to upload. See the vocabulary box below.</td>
         </tr>
         <tr>
-          <td><b>Route</b> <code>#/</code> and <code>#/report/YYYY-MM-DD</code></td>
+          <td><b>Route</b> <code>#/</code>, <code>#/report/:id</code>, <code>#/date/:date</code> <span class="small">(legacy <code>#/report/YYYY-MM-DD</code> resolves to the id route or the date landing — M1 built)</span></td>
           <td><code>app/src/lib/route.ts</code></td>
           <td>App shell, Home, DiaryScreen, deep links, PWA start</td>
-          <td>Refresh lands on Home; manager dashboard routes must be added here, not in a second router.</td>
+          <td>Refresh lands on Home; manager dashboard routes must be added here, not in a second router. Legacy date links resolve to the id route or date landing; see <a href="#multisite">M1</a>.</td>
         </tr>
         <tr>
-                     <td><b>One active report per site, date and shift</b> (<code>reportForDate</code> returns first row)</td>
-           <td><code>app/src/db.ts</code> → Dexie unique compound index; D1 partial unique index</td>
+                     <td><b>One active report per site, date and shift</b> (<code>createReport()</code> / <code>updateReportSlot()</code> guard)</td>
+           <td><code>app/src/db.ts</code> → Dexie v3 <code>(siteKey, date, shift)</code> guard (Dexie cannot enforce compound uniqueness); D1 partial unique index <code>(org, site, date, shift)</code></td>
            <td>Diary load, autosave, Home, sync</td>
-           <td>Two sites on one day silently overwrite/ignore each other. Key is <code>(siteId, date, shift)</code>, with <code>shift</code> defaulting to <code>day</code>; night paving crosses midnight.</td>
+           <td>Two sites on one day silently overwrite/ignore each other. Key is <code>(siteKey, date, shift)</code> locally, mapped to <code>(org_id, site_id, date, shift)</code> in the cloud; <code>shift</code> defaults to <code>day</code>. <b>Built in <a href="#multisite">M1</a></b>; cloud index still planned.</td>
         </tr>
         <tr>
           <td><b>Site identity</b> (free-text <code>project</code> + <code>site</code>)</td>
@@ -305,11 +1016,56 @@
     </table>
   </div>
 
+  <div class="callout warn" id="status-vocabulary">
+    <p><b>Status vocabulary — one meaning per field.</b> Do not let a coding agent collapse these into one “status”:</p>
+  </div>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Field</th><th>Lives on</th><th>Meaning</th><th>Allowed values</th><th>Must never decide</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>Report lifecycle</b><br><code>localRev · syncedRev · submittedRev</code></td>
+          <td>Report (cloud P5; derived, not hand-edited)</td>
+          <td>How many local edits exist, how many the server has acknowledged, which immutable submitted revision the office sees.</td>
+          <td>Non-negative integers; <code>submittedRev</code> null until Submit</td>
+          <td>Whether a row is currently uploading; that is the queue’s job.</td>
+        </tr>
+        <tr>
+          <td><b>Transport queue</b><br><code>syncState</code></td>
+          <td>Legacy report rows today; register movements and counts in R1–R4; outbox entries</td>
+          <td>Only whether this row is waiting to upload. Reports keep the existing names until P5; register rows use the pending/uploading/uploaded/failed set.</td>
+          <td>Reports: <code>draft | saved | uploading | uploaded</code>. Register: <code>pending | uploading | uploaded | failed</code>.</td>
+          <td>Whether a report is submitted/locked; whether a movement counts; whether a count is posted; whether an edit is allowed.</td>
+        </tr>
+        <tr>
+          <td><b>Ledger state</b><br><code>stockCounts.status</code></td>
+          <td>Count row; movements are immutable once written</td>
+          <td><code>draft</code> = count sheet open, no balance effect. <code>posted</code> = adjustments written; the count is evidence.</td>
+          <td><code>draft | posted</code></td>
+          <td>Whether the row has synced to the cloud.</td>
+        </tr>
+        <tr>
+          <td><b>AI availability</b><br><code>LanguageModel.availability()</code></td>
+          <td>Assistant adapter (runtime probe, not stored)</td>
+          <td>Whether the browser can run the optional on-device model.</td>
+          <td><code>available | downloadable | downloading | unavailable</code></td>
+          <td>Any ledger or report state. It only hides or shows L1 actions.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="margin-top:8px">Rule: a UI label may combine fields (“Saved on phone · not yet uploaded”, “Submitted rev 3 · edited locally”), but the
+  underlying fields stay separate. M1 does not introduce revision counters; it keeps the report queue and ledger states as they
+  are. P5 adds the lifecycle counters on top and retires the old report <code>syncState</code> only through a tested migration.</p>
+
   <h2 id="risk">Bug-risk register</h2>
   <p class="note">
     Ranked by how likely the bug is and how much of the job it stops. “Guard” is what should exist in code or process.
-    Items marked <span class="pill ok">fixed 2026-11-30</span> were changed and verified by CI run
+    Items marked <span class="pill ok">fixed 2026-11-30</span> are already committed in the baseline
+    (<code>ae8acf6</code>, <code>393881e</code>; ancestors of <code>7bb9c78</code>), verified by CI run
     <code>46507751013</code> at <code>7bb9c78</code> (build + 35 e2e gates, CodeQL <code>46507751133</code> green).
+    They are not pending work; the 23 Dec 2026 planning edits changed no product code. The M1 multi-site fix
+    (implemented 23 Dec 2026, gate G18) is marked in its row below.
   </p>
   <div class="tablewrap">
     <table>
@@ -373,10 +1129,10 @@
         </tr>
         <tr>
           <td class="sev h">High</td>
-          <td>One report per date per device</td>
-          <td><code>reportForDate()</code> returns <code>all[0]</code>; route has no site</td>
-          <td>Two sites/shifts on the same day collapse into one report</td>
-          <td>Key <code>(siteId, date)</code> (or <code>slot</code>), route <code>#/report/:siteId/:date</code>, keep the old deep link as a redirect.</td>
+          <td>One report per date per device <span class="pill ok">fixed 23 Dec 2026 · G18</span></td>
+          <td>Was: <code>reportForDate()</code> returned <code>all[0]</code>; route was only <code>#/report/YYYY-MM-DD</code>; Home opened rows by date</td>
+          <td>Two sites or shifts on the same day collapsed into one reachable report; the second row was stored but could not be opened</td>
+          <td><b>Fixed (M1, gate G18 PASS):</b> key <code>(siteKey, date, shift)</code>, route <code>#/report/:id</code> with <code>#/date/:date</code> landing, legacy link redirect, same-site copy, slot guards. See <a href="#multisite">Multi-site fix</a> and <code>docs/evidence/G18.md</code>.</td>
         </tr>
         <tr>
           <td class="sev h">High</td>
@@ -457,7 +1213,7 @@
       </ul>
     </div>
     <div class="card">
-      <h3>What changed now</h3>
+      <h3>What changed in the 30 Nov fixes (already committed in baseline <code>7bb9c78</code>)</h3>
       <ul>
         <li><code>app/src/lib/lazy.ts</code>: detects chunk-load errors. Offline → clear “reconnect and retry” message. Online → flush, unregister SW, clear Cache Storage, reload once, then stop with a real instruction instead of looping.</li>
         <li><code>app/src/App.tsx</code>: checks for a new service worker on boot and on tab focus; the update banner finally has a Reload button; offline/back-online banners offer a reload.</li>
@@ -517,6 +1273,89 @@
     Hiding a button in React is not access control. The client wants the code flow, so it stays first-class — a passkey is an upgrade, never a gate.</p>
   </div>
 
+  <h2 id="access">Access control — is an email allowlist wise?</h2>
+  <p class="note">
+    <b>Short answer: no — not as a raw “add email → unlock all sites and reports” switch.</b> An allowlist is a fine
+    <i>bootstrap</i> for invitations, but identity, scope, enforcement, revocation and audit have to be right. This section is a
+    <b>cloud P4/P8 contract</b>; it does not block M1 or the local register.
+  </p>
+
+  <div class="callout danger">
+    <p><b>Why a raw allowlist fails:</b></p>
+    <p><b>1. Email is mutable, not an identity.</b> If sign-in matches only an email string, an alias, an unverified address, a
+    renamed account or a different tenant can inherit permissions. The key must be the verified subject from the identity
+    provider: <code>(issuer, subjectId)</code>, plus tenant/org where applicable — never the email.</p>
+    <p><b>2. No blast radius.</b> “Access to all reports and registers from every site” violates least privilege. A supervisor,
+    a PM, an auditor and an owner need different rights, especially on reversals, level edits, exports and org settings.</p>
+    <p><b>3. Client-side gating is not security.</b> The current demo activation gate lives in the browser and is explicitly not
+    security. Any allowlist in IndexedDB/localStorage or a React route guard can be bypassed. Membership must be checked in the
+    Worker (with the Durable Object gate for one-time redemption and throttling) before syncing or serving server-backed data.</p>
+    <p><b>4. Revocation lags.</b> Removing an email in an admin panel does not kick an active session or wipe a shared/lost
+    site device. Without short-lived sessions, server-side membership checks on every request, device/session revocation and a
+    “clear local org cache” option, the removed user keeps reading cached data.</p>
+  </div>
+
+  <h3>What fits Pave-Con — invite, bind, scope, enforce, audit</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>The flow</h3>
+      <ol style="margin:8px 0 0;padding-left:20px;color:#d6d6cf">
+        <li style="margin:6px 0"><b>Admin creates an invite:</b> <code>email</code> (delivery hint only), <code>role</code>,
+        <code>siteIds[]</code>, <code>expiresAt</code>, <code>reason</code>, <code>createdBy</code>. The email is never the primary key.</li>
+        <li style="margin:6px 0"><b>First verified login binds the invite</b> to <code>(provider, issuer, subjectId, tenantId?)</code>
+        and the device. If SSO (Google/Entra) is ever added, require <code>email_verified</code> and the expected issuer/tenant
+        before binding. With the current enrolment-link + code flow, bind to the person id and device on first redemption; the
+        email is only where the link was sent.</li>
+        <li style="margin:6px 0"><b>Every request resolves membership server-side:</b> session → user → role + site scope → allowed
+        org/project/site ids. One scope resolver, used by sync push, pulls, photo URLs, exports and the manager dashboard. No
+        client-side “hide the button” as authorization.</li>
+        <li style="margin:6px 0"><b>Revocation is server-side and immediate:</b> short-lived sessions (the planned 14-day idle /
+        90-day absolute manager session is a ceiling, not a guarantee), per-device sync credential with a revocation list, and a
+        <code>401</code> that pauses the outbox instead of dropping it. “Lock this phone” locks the UI; “Remove org data” deletes
+        synced registers/reports but warns about unsynced drafts first.</li>
+        <li style="margin:6px 0"><b>Audit every grant and revoke:</b> actor, target person, old role/sites, new role/sites,
+        timestamp and reason. Granting “all sites” needs a second confirmation. The audit table is append-only.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Role × scope matrix</h3>
+      <div class="tablewrap" style="border:0;background:transparent">
+        <table class="ledger" style="min-width:0">
+          <thead><tr><th>Role</th><th>Scope</th><th>Can</th><th>Cannot</th></tr></thead>
+          <tbody>
+            <tr><td><b>owner / admin</b></td><td>All sites (org)</td><td>Invites, roles, org settings, levels, exports, all reports and registers</td><td>Edit posted ledger rows; delete audit; grant all-sites without confirmation</td></tr>
+            <tr><td><b>PM</b></td><td>Assigned sites</td><td>Read/export/approve diaries, view register, variance and exceptions</td><td>Post or reverse ledger rows; change org settings or roles</td></tr>
+            <tr><td><b>supervisor / operator</b></td><td>Assigned sites + locations</td><td>Draft/submit diaries, log movements, post counts, reverse eligible rows with a reason</td><td>Silently edit posted ledger rows; approve own variance; manage users</td></tr>
+            <tr><td><b>viewer / auditor</b></td><td>Assigned sites</td><td>Read-only; export and verify receipts</td><td>Any write, invite, level change or reversal</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small" style="margin-top:8px">A dedicated storekeeper is a scope variant of supervisor/operator if needed later. Local M1–R4 have no accounts; the demo gate stays a demo gate.</p>
+    </div>
+  </div>
+
+  <h3>Sync and ledger authority — the contract to freeze now, build with cloud P4/P5</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Concern</th><th>Local-first rule (M1–R4)</th><th>Cloud rule (P4/P5/P8)</th></tr></thead>
+      <tbody>
+        <tr><td><b>What is authoritative</b></td><td>This device’s Dexie is authoritative for unsynced drafts, movements and counts. The UI never waits for the network.</td><td>D1 is authoritative for synced org data. Server recomputes balances and totals from the canonical payload; a client never sends an authoritative balance.</td></tr>
+        <tr><td><b>Idempotency</b></td><td>Every movement/count/report gets a UUID <code>clientId</code> at creation.</td><td>Unique <code>client_id</code> per org; replay returns the stored result, never a second row. A 24 h idempotency table covers non-sync writes.</td></tr>
+        <tr><td><b>Transfers and counts</b></td><td>Transfer pair in one transaction; count stores <code>baseMovementSeq</code> and posts only if it still matches.</td><td>Server checks the same base cursor; stale count returns <code>409 count_stale</code> with a re-count/review card, never a silent adjustment. Transfers are one atomic batch.</td></tr>
+        <tr><td><b>Offline conflicts</b></td><td>Movements are append-only and commutative; duplicate <code>clientId</code> is ignored. Two tabs posting a stale count are blocked by the sequence check.</td><td>Reports keep L4: concurrent edit → <code>409</code> + whole-report chooser (accept/re-post/reverse), both revisions kept. Register counts use the stale-cursor card; no field-level merge.</td></tr>
+        <tr><td><b>Tenant and site isolation</b></td><td>Local data belongs to this device; scope is not enforced locally because there is no login.</td><td>Composite <code>(org_id, …)</code> keys on every table; every query, sync batch, export and attachment URL is scoped by the resolver; rate limits on auth and sync endpoints.</td></tr>
+        <tr><td><b>Audit</b></td><td>Append-only movements, reversals with <code>reversesId</code>, counts with expected snapshot; local diagnostics show queue state.</td><td>Immutable audit rows for grant/revoke, movement create, reversal, count post, level change, export and PDF download, with actor, request id and time.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <p><b>Scope note:</b> the pasted notes also mention Paddle billing, BOQ rate edits and Entra-specific tenant rules. Those belong
+    to another product surface (My MaNaGeR / BOQ), not this repository. Do not copy them into Pave-Con until billing, BOQ rates or
+    SSO actually exist here. The parts that transfer are the principles above: verified subject, role + site scope, server-side
+    enforcement, revocation, device hygiene and audit.</p>
+  </div>
+
   <h2 id="locked">Locked decisions (directive v3)</h2>
   <p class="note">
     These are settled. Where an older document says otherwise, this table and the directive are what implementation follows.
@@ -571,6 +1410,384 @@
     </table>
   </div>
 
+  <h2 id="skills">Skills and the one-shot build strategy</h2>
+  <p class="note">
+    The research also covered GitHub’s agent-skill ecosystem, because the next stage is implementation by an AI coding agent.
+    Skills are folders with a <code>SKILL.md</code> file (plus optional scripts and references) that an agent loads only when
+    the task matches. They are <b>process, not magic</b>: they improve consistency, but this project still needs small slices
+    and executable gates.
+  </p>
+
+  <h3>Repositories worth using (checked 23 Dec 2026)</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Source</th><th>What it gives</th><th>How we use it here</th><th>Licence</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b><a href="https://github.com/addyosmani/agent-skills">addyosmani/agent-skills</a></b></td>
+          <td>26 production-engineering skills across define → plan → build → verify → review → ship, plus personas and checklists. Includes <code>spec-driven-development</code>, <code>planning-and-task-breakdown</code>, <code>incremental-implementation</code>, <code>test-driven-development</code>, <code>browser-testing-with-devtools</code>, <code>debugging-and-error-recovery</code>, <code>code-review-and-quality</code>, <code>security-and-hardening</code>, <code>performance-optimization</code>, <code>accessibility-engineering</code>, <code>frontend-ui-engineering</code>, <code>api-and-interface-design</code>, <code>doubt-driven-development</code>.</td>
+          <td><b>Adopt a subset, not all 26:</b> planning, incremental, TDD, debugging, browser testing, code review, accessibility, performance, frontend, API design, doubt-driven review. Install per skill with <code>npx skills add addyosmani/agent-skills --skill …</code> or the Claude Code / Codex plugin marketplace. Pin a commit and read the scripts before enabling.</td>
+          <td>MIT</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://github.com/github/spec-kit">github/spec-kit</a></b></td>
+          <td>Spec-driven development toolkit: constitution → specify → plan → tasks → implement → converge; bug-fix and idea-assessment extensions; works across Copilot, Claude Code, Codex, Cursor, Gemini CLI and others.</td>
+          <td><b>Optional.</b> This HTML plan plus the phase directive already fills the “spec” role. Use Spec Kit only if we want generated <code>specs/</code> and <code>tasks.md</code> files; do not restructure the repo for it.</td>
+          <td>MIT</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://github.com/anthropics/skills">anthropics/skills</a></b></td>
+          <td>Reference Agent Skills implementation: <code>SKILL.md</code> + scripts/references/assets, template, spec, and document skills (pdf, docx, xlsx, pptx) under Apache 2.0.</td>
+          <td><b>Reference and template.</b> Use the structure for our own project skills; the PDF/XLSX skills are useful if we later generate register reports, but they are not needed for the app code.</td>
+          <td>Apache 2.0 (mostly)</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://docs.github.com/en/copilot/concepts/customizations/agent-skills">GitHub Copilot Agent Skills</a></b></td>
+          <td>Open standard used by Copilot cloud agent, CLI, code review and IDE agent mode. Project skills live in <code>.github/skills</code>, <code>.claude/skills</code> or <code>.agents/skills</code>; personal skills in <code>~/.copilot/skills</code>; <code>gh skill</code> can discover and install them.</td>
+          <td>Put our five project-specific skills in <code>.github/skills/</code> so Copilot and any compatible agent pick them up. The community <a href="https://github.com/github/awesome-copilot">github/awesome-copilot</a> collection is a source of more, but every third-party skill is reviewed before use.</td>
+          <td>Open standard / docs</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://github.com/Leonxlnx/taste-skill">Leonxlnx/taste-skill</a></b><br><span class="small">“Anti-Slop Frontend Framework”</span></td>
+          <td>Portable design skills: <code>design-taste-frontend</code> (v2 experimental; v1 preserved as <code>design-taste-frontend-v1</code>), <code>redesign-existing-projects</code> (audit the existing UI first), <code>taste-copywriting</code>, plus image-reference and layout/typography/motion rules. Optional browser check scripts; Node 22+ and Chromium for the full kit. MIT.</td>
+          <td><b>Use as a critique and reference, not a template generator.</b> For an existing product, <code>redesign-existing-projects</code> or a pinned v1 is safer than v2 experimental. Extract rules (hierarchy, spacing, typography, one direction, motion serves meaning) into <code>pavecon-ui</code>; do not let it replace Barlow, the yellow/black identity, the paper form order or add GSAP to a field app.</td>
+          <td>MIT</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://github.com/pbakaus/impeccable">pbakaus/impeccable</a></b><br><span class="small">design vocabulary + anti-pattern detector</span></td>
+          <td>Design commands (<code>/critique</code>, <code>/audit</code>, polish/bolder, simplify/harden), an anti-pattern detector for low contrast, nested cards, repeated elements and token violations, design hooks, and CI outputs (JSON/SARIF). Distributed as npm CLI, skill copies for many agents, editor extensions; includes a Rust engine. Apache 2.0.</td>
+          <td><b>Optional design guardrail.</b> It is heavier than this repo needs by default (engine binaries, many provider files, update gating), so do not install it blindly. Run it in a spike or as a pre-merge audit on the new Register, Count and Overview screens; treat findings as review input, pin a version, and keep the project’s own tokens as the source of truth.</td>
+          <td>Apache 2.0</td>
+        </tr>
+        <tr>
+          <td><b><a href="https://github.com/147qaz258-ead/agentskill">147qaz258-ead/agentskill</a></b><br><span class="small">“agent-design-guardrails” — not adopted</span></td>
+          <td>A small MIT repo about designing <i>agent applications</i> (what an agent sees, remembers, context rot), not visual design guardrails. Low-trust single-source repo; no CI or provenance visible.</td>
+          <td><b>Skip.</b> Its name sounds like what we want, but it does not address UI design. The visual guardrail role belongs to <code>pavecon-ui</code> + the two repos above.</td>
+          <td>MIT</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Five project skills to write before implementation</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Skill (in <code>.github/skills/</code>)</th><th>When the agent loads it</th><th>What it must say</th><th>Gate it protects</th></tr></thead>
+      <tbody>
+        <tr><td><b><code>diary-gates</code></b></td><td>Before claiming any phase is done</td><td>Run <code>npm run build</code>, the targeted Playwright specs, then <code>npm run verify</code>; never say “done” without evidence; where the artifacts go; how to handle an existing failure instead of hiding it.</td><td>All gates, regression</td></tr>
+        <tr><td><b><code>dexie-migration</code></b></td><td>Any change to <code>app/src/db.ts</code> version or schema</td><td>Bump the version; add an upgrade test from a real previous-version fixture; never change an existing version block; backfill defaults; verify reports, photos and blobs survive; add indexes deliberately.</td><td>G18, G19</td></tr>
+        <tr><td><b><code>inventory-ledger</code></b></td><td>Any register, movement, count or dashboard logic</td><td>The balance identity; sign rules; no negative stock; unit lock; append-only; reversal instead of edit; variance snapshot; idempotent <code>clientId</code>; rebuild test; sample exclusion.</td><td>G19, G20, G21</td></tr>
+        <tr><td><b><code>pavecon-ui</code></b></td><td>Any new screen, sheet or button</td><td>Use existing tokens (no hard-coded colours); 56 px touch targets; text + icon for status; WCAG 2.2 AA; reduced motion; no layout shift; tabular numbers; Barlow display; the “buttons first” interaction rules; the anti-slop checklist below.</td><td>G8, G12, G21</td></tr>
+        <tr><td><b><code>assistant-guardrails</code></b></td><td>Any assistant or model code</td><td>Numbers from <code>selectors.ts</code>; model output validated against a schema and catalogue; confirm step; feature flag and fallback; no model in precache; mock tests; no cloud calls; feature-detect, never hardcode browser versions or UA.</td><td>G23, G24</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Design guardrails — anti-slop without erasing the brand</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>Adopt into <code>pavecon-ui</code></h3>
+      <ul>
+        <li><b>One clear hierarchy per screen:</b> a screen title, the one number that matters, then the actions. No decorative hero, gradient text, glass blur or dashboard-of-cards wallpaper.</li>
+        <li><b>No nested cards.</b> A card inside a card inside a card is the most common AI-dashboard tell; use spacing, dividers and section headings instead.</li>
+        <li><b>No repeated identical card grids</b> where a list or a table is clearer. The Overview is a ranked “Needs attention” list, not a wall of equal tiles.</li>
+        <li><b>Status is never colour alone:</b> text + icon + token colour (LOW / OUT / OK / VARIANCE), with contrast checked in light and dark.</li>
+        <li><b>Motion serves meaning only:</b> sheet open/close and state change; no scroll-jacking, parallax, magnetic buttons or GSAP in a field app. Reduced-motion path is mandatory.</li>
+        <li><b>Existing identity wins:</b> Barlow, the measured yellow <code>#FCE501</code>, black band, white plate logo, paper form order. An external skill cannot rename the product or swap the fonts.</li>
+        <li><b>Copy is plain and short:</b> verbs on buttons (“Save issue · 10 bags”), no filler labels, no fake stats, no exclamation marks. Every empty state says what to do next.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>How to use the two repos without creating slop</h3>
+      <ul>
+        <li><b>Taste Skill:</b> pin a version and run <code>redesign-existing-projects</code> (or a critique) against screenshots of the current diary and the new mockups; keep only rules that survive the brand constraints. Do not run v2 experimental against the repo without reviewing its diff; do not add its optional image-generation or motion stacks to the app.</li>
+        <li><b>Impeccable:</b> spike its detector/audit on the Register home, Movement sheet, Count sheet and Overview; if it flags real issues (contrast, nested cards, repeated elements, token drift), record them in the gate evidence. Do not make its CLI a required build dependency in v1; its update gating and engine binaries are extra supply-chain surface.</li>
+        <li><b>Manual review still decides:</b> compare 400 px and 1280 px, light and dark, keyboard-only, 200% zoom and reduced motion. A clean detector is not a design sign-off.</li>
+        <li><b>Gate check:</b> G21 adds an anti-slop checklist pass: no nested cards, no gradient/glass decoration, one primary action per sheet, no hard-coded colours, no new fonts, no motion outside sheets/toasts, status not colour-only, touch targets ≥ 56 px.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>How to one-shot it without one giant prompt</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>The method</h3>
+      <ol style="margin:8px 0 0;padding-left:20px;color:#d6d6cf">
+        <li style="margin:6px 0"><b>One phase per prompt.</b> Each phase below is small enough to review and has its own gate. Do not ask one run to build the register, dashboard, AI and fix at once.</li>
+        <li style="margin:6px 0"><b>The HTML plan is the spec.</b> Each prompt points at the relevant section and repeats only the acceptance checks and the out-of-scope list.</li>
+        <li style="margin:6px 0"><b>Tests first.</b> Add failing tests for the gate, then implement until they pass; run the existing suite to catch regressions.</li>
+        <li style="margin:6px 0"><b>Fresh-context review.</b> After the gate passes, run the <code>doubt-driven-development</code> or <code>code-review-and-quality</code> skill on the diff; fix real findings before moving on.</li>
+        <li style="margin:6px 0"><b>Evidence or it did not happen.</b> Write gate evidence to <code>docs/evidence/</code> or <code>artifacts/</code>, update this map and <code>app/NOTES.md</code>, then stop.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Prompt skeleton (copy for each phase)</h3>
+      <div class="formula" style="white-space:pre-wrap;margin-top:8px">Read docs/architecture-map.html sections #register, #plan
+and app/NOTES.md. Implement phase R1 only.
+
+Scope: ...
+Data: ...
+Acceptance: gate G19 checks ...
+Do not touch: PDF, sync, cloud, assistant.
+Run: npm run build; npx playwright test ...; npm run verify
+Report: files changed, gate evidence, deviations.</div>
+      <p class="small" style="margin-top:8px">A single “build everything” prompt is how migrations, a11y and existing gates get quietly broken. One phase per run is the reliable way to “one-shot” each slice.</p>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p><b>Security note for skills:</b> a skill can bundle scripts and instructions that the agent will follow. Install only
+    from sources you trust, read <code>SKILL.md</code> and any scripts before enabling, pin a commit or version, and never put
+    secrets in a skill. MIT/Apache licences cover reuse; attribution stays in the repository notices.</p>
+  </div>
+
+  <h2 id="plan">New build plan — phases, gates and decisions</h2>
+  <p class="note">
+    This is the implementation order for the 23 Dec 2026 scope. It sits <b>in front of</b> the cloud phases above for the
+    local features; the cloud register sync slots into P5/P7/P8 when that work starts. Each phase starts only after the
+    previous gate has evidence. <b>M1 (multi-site fix) is built and G18 passes</b> (evidence: <code>docs/evidence/G18.md</code>);
+    R1–R5, A1–A2 and C1–C2 are not built yet.
+  </p>
+
+  <h3>Decisions for this scope</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>ID</th><th>Decision</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><b>D19</b></td><td>Diary and Register are two separate ledgers. Diary materials never auto-deduct stock in v1.</td><td>Free-text diary rows are not reliable stock events; silent double entry would make the balance untrustworthy.</td></tr>
+        <tr><td><b>D20</b></td><td>Stock balance is derived from an append-only movement ledger. Corrections are adjustment or reversal rows; history is never edited.</td><td>Every bag must be explainable; audit and variance reports depend on immutable rows.</td></tr>
+        <tr><td><b>D21</b></td><td>Variance = Counted − Expected, with Expected snapshotted when the count starts. Posting a count creates one adjustment per non-zero line.</td><td>Backdated entries must not rewrite a reported variance.</td></tr>
+        <tr><td><b>D22</b></td><td>One stock unit per item; no pack conversions in v1. Quick chips add multiples of that unit.</td><td>Unit conversion is the classic source of silent stock errors; paper conversion is simpler and honest.</td></tr>
+        <tr><td><b>D23</b></td><td>No negative stock in v1. An over-issue is blocked with a clear next action.</td><td>A negative balance hides a missing delivery or an unrecorded count; blocking forces the right fix.</td></tr>
+        <tr><td><b>D24</b></td><td>Report route key is the report id; business key is <code>(siteKey, date, shift)</code>; legacy date links redirect.</td><td>Multiple sites and shifts per day must be addressable without breaking old links.</td></tr>
+        <tr><td><b>D25</b></td><td>Dashboard v1 is local, offline and field-facing. The manager dashboard remains cloud P8 and reads D1 through the scoped API.</td><td>“All sites” cannot come from one phone’s Dexie; conflating them would repeat the login mistake.</td></tr>
+        <tr><td><b>D26</b></td><td>Assistant is rules-first. On-device model is optional behind a flag; cloud AI is not in v1; no autonomous writes.</td><td>Phones do not have browser built-in models today; numbers must be deterministic and private.</td></tr>
+        <tr><td><b>D27</b></td><td>Register locations reuse the site identity from the multi-site fix; <code>siteKey</code> until the cloud registry supplies <code>siteId</code>.</td><td>One site naming model across diary, register and dashboard.</td></tr>
+        <tr><td><b>D28</b></td><td>Feature flags <code>register</code>, <code>dashboard</code>, <code>assistant</code> live in <code>config.ts</code>; sample register data is badged and deletable.</td><td>Phases can ship independently and a bad feature can be switched off without a rollback deploy.</td></tr>
+        <tr><td><b>D29</b></td><td><code>syncState</code> is transport-only. Report lifecycle uses <code>localRev · syncedRev · submittedRev</code> (cloud P5); count state uses <code>status: draft|posted</code>. No UI lock or ledger effect reads <code>syncState</code>.</td><td>One field cannot mean “waiting to upload”, “submitted to the office” and “posted to the ledger”. See <a href="#status-vocabulary">Status vocabulary</a>.</td></tr>
+        <tr><td><b>D30</b></td><td><code>normalizeSiteKey(project, site)</code> is deterministic and versioned (<code>siteKeyVersion: 1</code>); computed before the transaction. Only <code>updateReportSlot()</code> changes project/site/date/shift; ordinary autosave never writes slot fields.</td><td>Prevents casing/punctuation splitting a site, and stops a stale tab from undoing a rename or creating a duplicate slot.</td></tr>
+        <tr><td><b>D31</b></td><td>Transfers are two linked rows in one transaction. No partial/in-transit state in v1; a later in-transit bucket is excluded from both locations’ on-hand until a receive action posts <code>transfer_in</code>.</td><td>Half-written transfers would make stock appear in neither place or in both; the dashboard must never show in-transit bags as usable.</td></tr>
+        <tr><td><b>D32</b></td><td>Count-generated adjustments are never reversed. A wrong count is corrected by a new count (reason “correcting prior count”). Opening is reversible only while it is the only movement; manual adjustments may be reversed once with a reason.</td><td>Keeps both the original variance and its correction auditable; no history edits.</td></tr>
+        <tr><td><b>D33</b></td><td>Dashboard variance window is 14 days by <code>postedAt</code>; the sentence prints the physical count date. Count posting requires <code>baseMovementSeq</code> to still match.</td><td>A backdated count must surface when it is posted, and a stale count must not silently absorb stock that moved while it was open.</td></tr>
+        <tr><td><b>D34</b></td><td>Cloud RBAC = invite + verified identity subject + role/site scope + Worker-side enforcement + revocation + audit. Email is a delivery hint, never the key. Paddle billing, BOQ rates and Entra specifics are not part of this repo.</td><td>Raw email allowlists and client-side gates are bypassable and over-privileged; see <a href="#access">Access control</a>.</td></tr>
+        <tr><td><b>D35</b></td><td>Browser AI version/VRAM/disk limits are VERIFY items. L1 loads only through a dynamic import with a runtime <code>LanguageModel.availability()</code> probe; no UA sniffing or hardcoded thresholds.</td><td>Platform docs change; a hardcoded gate either hides a working model or offers a broken one.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Phases and gates</h3>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Phase</th><th>Ships</th><th>Gate</th><th>Exit condition</th><th>Size</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>M1 · Multi-site diary fix</b> <span class="pill ok">built · G18 PASS</span></td>
+          <td>Dexie v3 fields (<code>shift</code>, <code>siteKey</code>, <code>siteKeyVersion</code>), <code>normalizeSiteKey()</code>, <code>updateReportSlot()</code> as the only writer of <code>project</code>, <code>site</code>, <code>siteKey</code>, <code>siteKeyVersion</code>, <code>date</code>, <code>shift</code>; slot check + write in one Dexie transaction; id route, date landing, New report sheet, grouped Home, same-site copy, duplicate guard, legacy redirect, pre-upgrade backup + dry-run.</td>
+          <td><b>G18</b></td>
+          <td>Two sites same day work end to end; normalisation cases pass; duplicate slot and rename clash blocked; stale autosave cannot change slot fields; no other code path writes a slot field (test or grep proof); legacy link resolves; v2→v3 fixture intact; all existing gates green.</td>
+          <td>S–M</td>
+        </tr>
+        <tr>
+          <td><b>R1 · Register foundation</b></td>
+          <td>Dexie v3 register tables, <code>register/ledger.ts</code> domain functions, sample register, Register home, item detail with running ledger, add/edit item + level, opening stock; <code>clientId</code> unique index; each movement write, its incremental balance update and <code>rebuildBalances()</code> share one Dexie transaction.</td>
+          <td><b>G19</b></td>
+          <td>Balance identity passes property tests; no-negative and unit-lock guards hold; duplicate <code>clientId</code> rejected in the same transaction as the balance update; no movement commits without its balance row; rebuild equals incremental; sample excluded; migration intact.</td>
+          <td>M</td>
+        </tr>
+        <tr>
+          <td><b>R2 · Movements, count and variance</b></td>
+          <td>Quick Delivery / Issue / Return / Transfer / Adjust sheets, 6 s undo, stock count sheet with variance + reasons, <code>baseMovementSeq</code> guard, posted-count transaction, reversal rules, variance report (CSV/copy); every count post and reversal runs in one Dexie transaction with its balance updates and rejects a duplicate <code>clientId</code>.</td>
+          <td><b>G20</b></td>
+          <td>3-tap common movement; transfer pair atomic with no in-transit balance; count posts adjustments atomically; stale count blocked; count adjustments not reversible; variance report reconciles to the bag; idempotent <code>clientId</code> enforced inside the same transaction as post + adjustments.</td>
+          <td>M–L</td>
+        </tr>
+        <tr>
+          <td><b>R3 · Dashboard and order list</b></td>
+          <td><code>selectors.ts</code>, Overview screen, snippet cards, order list copy/share, Home entry point, empty/offline states, anti-slop checklist pass.</td>
+          <td><b>G21</b></td>
+          <td>Exact snippet strings for out/low/variance/ok; 14-day window by <code>postedAt</code>; order list matches levels; one selector module; a11y, no layout shift, anti-slop checklist pass.</td>
+          <td>S–M</td>
+        </tr>
+        <tr>
+          <td><b>R4 · Diary ↔ register link</b></td>
+          <td>“Take from stock” chip on matching diary material rows; Issue sheet pre-linked with <code>reportId</code>.</td>
+          <td><b>G22</b></td>
+          <td>Link never auto-deducts; saving issue records <code>reportId</code>; unmatched rows stay plain diary notes.</td>
+          <td>S</td>
+        </tr>
+        <tr>
+          <td><b>R5 · Handover &amp; recovery</b><br><span class="small">later, after core gates</span></td>
+          <td>Safe Mode diagnostics bundle (schema version, queue counts, failed <code>clientId</code>s redacted, storage estimate, export JSON); backup/restore drill; CSV/JSON handover pack for a location/date range (movement ledger, variance, reversals).</td>
+          <td><b>G25</b></td>
+          <td>Bundle contains no worker names, photos or secrets; restore from backup equals original ledger; handover pack reconciles to the ledger; works offline.</td>
+          <td>M</td>
+        </tr>
+        <tr>
+          <td><b>A1 · Rules assistant</b></td>
+          <td>Assistant sheet with L0 actions: Today’s briefing, What to order, Explain variance, plus shared selectors; flag <code>assistant: "rules"</code>.</td>
+          <td><b>G23</b></td>
+          <td>All answers match selector snapshots; no model API referenced; works offline; sheet accessible and dismissible.</td>
+          <td>S</td>
+        </tr>
+        <tr>
+          <td><b>A2 · On-device model adapter</b><br><span class="small">optional, after a spike</span></td>
+          <td><code>assistant/model.ts</code> adapter loaded only via dynamic <code>import()</code>, runtime <code>LanguageModel.availability()</code> probe, download progress, Tidy notes, Summarise, Note → draft movement with schema validation and confirm card, timeout/abort/fallback; zero hardcoded browser/VRAM checks.</td>
+          <td><b>G24</b></td>
+          <td>Mock tests cover available/downloadable/unavailable/timeout/bad JSON; feature hidden on unsupported devices; runtime availability probe, no hardcoded browser version or VRAM check in app code; no model in bundle/precache; manual desktop Chrome evidence; kill switch verified.</td>
+          <td>M</td>
+        </tr>
+        <tr>
+          <td><b>C1 · Register cloud sync + RBAC</b><br><span class="small">when cloud phases start</span></td>
+          <td>D1 stock tables (append-only movements, counts + lines, <code>client_id</code> unique), idempotent sync, server balance projection, invite + verified-subject binding, role × site scope resolver, revocation, audit, stale-count <code>409</code>, conflict UX.</td>
+          <td><b>GR1–GR3</b></td>
+          <td>Replay/retry never duplicates; projection rebuild equals live; every sync/query scoped by role + site; email is not the identity key; stale count returns a review card; offline queue survives 401; revoke takes effect on the next request.</td>
+          <td>L</td>
+        </tr>
+        <tr>
+          <td><b>C2 · Manager exceptions + receipts</b><br><span class="small">after C1 and P8</span></td>
+          <td>Exceptions queue in the manager dashboard (low/out, variance over threshold, stale counts, backdated counts, unreceived transfers, missing diaries, stuck drafts); signed Field Receipt snapshot for submitted reports and posted counts (hash, revision, actor, totals, attachment hashes).</td>
+          <td><b>GR4–GR5</b></td>
+          <td>Every exception links to its source row and is site-scoped; no exception without a rule; receipt verifies against stored payload/revision and fails on tamper; no blockchain.</td>
+          <td>L</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Gate details — what “pass” means</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Gate</th><th>Executable checks</th></tr></thead>
+      <tbody>
+        <tr><td><b>G18 · Multi-site</b></td><td>Playwright: create Site X day and Site Y day on the same date; both appear under that date; each opens by its own URL; reload keeps each; duplicate Site X/day blocked with Open existing; night shift allowed; copy-from offers only the same site; legacy <code>#/report/YYYY-MM-DD</code> redirects correctly for 1 and 2 reports; <code>normalizeSiteKey</code> table cases pass (casing, punctuation, <code>&amp;</code>, blank project, <code>__unassigned__</code>); rename clash aborts and keeps the old name/key; a stale tab autosave does not overwrite slot fields; <code>updateReportSlot()</code> is the only writer of <code>project</code>, <code>site</code>, <code>siteKey</code>, <code>siteKeyVersion</code>, <code>date</code>, <code>shift</code> (grep/test proof), and its slot check + write share one Dexie transaction; v2→v3 migration fixture keeps reports + photos and the dry-run report matches; existing 35+ e2e, axe and build green.</td></tr>
+        <tr><td><b>G19 · Ledger</b></td><td>Property test: random sequence of opening/receipt/issue/return/transfer/adjustment equals the independent sum formula. Rebuild equals incremental after every step. Negative issue blocked. Unit lock. Transfer atomic (both rows or neither). Duplicate <code>clientId</code> rejected inside the same Dexie transaction as the balance update; a movement and its balance row commit together or not at all. Sample excluded from real totals. Dexie migration keeps reports/photos. No new hard-coded colours.</td></tr>
+        <tr><td><b>G20 · Movement + count</b></td><td>Common path ≤ 3 taps with chips and 0 typed characters for 10 bags; count sheet shows system vs counted and live variance; non-zero variance requires a reason; posting writes count + adjustments in one transaction; expected snapshot unchanged by later backdating; a movement made while the count is open changes <code>movementSeq</code> and blocks the stale post with “recount or review”; count-generated adjustments have no Reverse action (new count with “correcting prior count” works); opening reversal only when it is the only movement; manual adjustment reversal nets to zero; duplicate <code>clientId</code> rejected in the same transaction as count post + adjustments; variance report totals equal ledger; undo only before sync; axe on all new sheets.</td></tr>
+        <tr><td><b>G21 · Dashboard</b></td><td>Snapshot tests for out/low/variance/ok strings and order quantities; a variance posted today with an old physical date surfaces immediately (window by <code>postedAt</code>) and the sentence prints the physical date; changing a movement updates the snippet live; order list copy text matches; empty and offline states; 56 px targets; status not colour-only; no layout shift; Lighthouse not regressed; assistant selectors are the same module; anti-slop checklist pass (no nested cards, no gradient/glass decoration, one primary action per sheet, no new fonts/colours, no motion outside sheets/toasts).</td></tr>
+        <tr><td><b>G22 · Diary link</b></td><td>Matching material row offers “Take from stock”; cancel changes nothing; saving issue writes <code>reportId</code>; diary save alone never changes stock; unmatched row has no chip; a reversed issue clears the stock effect but keeps the diary text.</td></tr>
+        <tr><td><b>G23 · Rules assistant</b></td><td>Each L0 action returns the exact selector snapshot; works with network disabled; no reference to <code>LanguageModel</code> in the rules build; flag off hides the entry point; keyboard and screen-reader pass; no long task.</td></tr>
+        <tr><td><b>G24 · Model adapter</b></td><td>Mocked adapter tests for the four availability states, download progress, timeout, abort, malformed JSON, unknown item/location, quantity mismatch; confirm required before any write; flag fallback; model module loaded only through dynamic <code>import()</code> and absent from initial bundle and precache; runtime <code>LanguageModel.availability()</code> probe mocked for the four states; manual desktop Chrome run recorded with browser version and evidence; feature hidden when the probe returns unavailable (tested by mocking availability, not by UA/version sniffing); no hardcoded browser version or VRAM check in app code.</td></tr>
+        <tr><td><b>G25 · Handover &amp; recovery</b></td><td>Safe Mode bundle includes schema version, queue counts, failed <code>clientId</code>s (redacted), storage estimate; asserts no worker names, photo blobs, tokens or prompts; restore from backup reproduces the ledger; CSV/JSON handover pack totals reconcile to the ledger and variance report; all offline.</td></tr>
+        <tr><td><b>GR1–GR3 · Cloud sync + RBAC</b></td><td>Server tests: replay of a movement/count with the same <code>client_id</code> is idempotent; transfer batch is atomic; stale count returns <code>409 count_stale</code>; projection rebuild equals live balances; a PM/supervisor/auditor can only read/write assigned sites (403 outside scope); invite binds to <code>(issuer, subjectId)</code> not email; revoked session/device fails on the next request; <code>401</code> pauses the queue; every grant/revoke/movement/count/export writes an audit row.</td></tr>
+        <tr><td><b>GR4–GR5 · Exceptions + receipts</b></td><td>Exception rules return only real rows (low/out, variance over threshold, stale/backdated count, unreceived transfer, missing diary, stuck draft), each scoped and linked; signed receipt verifies against stored payload/revision/attachment hashes and fails on tamper; receipt is reproducible from the revision, not hand-edited.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Open questions — defaults apply if unanswered</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>#</th><th>Question</th><th>Default if unanswered</th><th>What it changes</th></tr></thead>
+      <tbody>
+        <tr><td>Q21</td><td>Must a report have a site before it can be created?</td><td><b>Yes</b> — pick or type a site in the New report sheet.</td><td>Duplicate guard, Home labels, copy-from.</td></tr>
+        <tr><td>Q22</td><td>Do we need day and night shifts, or just one report per site per day?</td><td><b>Both shifts</b>, day default; night is a chip.</td><td>Key <code>(siteKey, date, shift)</code>, D1 index.</td></tr>
+        <tr><td>Q23</td><td>Which locations hold stock?</td><td><b>Sites plus one central yard/store</b>; both are locations.</td><td>Location picker, transfers.</td></tr>
+        <tr><td>Q24</td><td>Who may post a count or an adjustment?</td><td><b>Any activated device</b> locally; manager approval is a cloud-phase option.</td><td>Guard design, audit.</td></tr>
+        <tr><td>Q25</td><td>Should diary “Materials delivered” auto-deduct stock?</td><td><b>No</b> — one-tap “Take from stock” link only (R4).</td><td>Double-entry risk.</td></tr>
+        <tr><td>Q26</td><td>How long should a variance stay on the dashboard?</td><td><b>14 days</b> for any non-zero posted variance.</td><td>Dashboard selector.</td></tr>
+        <tr><td>Q27</td><td>Is the optional desktop on-device assistant wanted in v1?</td><td><b>Rules only in v1;</b> A2 after the core gates pass.</td><td>Scope, testing, bundle.</td></tr>
+        <tr><td>Q28</td><td>Do we need a branded PDF for variance / stock?</td><td><b>No</b> in v1 — CSV and copy text first; PDF later reuses the existing renderer.</td><td>PDF work.</td></tr>
+        <tr><td>Q29</td><td>What happens to other reports when a site is renamed?</td><td><b>Only that report’s slot is renamed</b> via <code>updateReportSlot()</code>; a clash aborts and keeps the old key. Bulk re-key is an explicit later office action, never automatic.</td><td>Site registry, M1.</td></tr>
+        <tr><td>Q30</td><td>Can a transfer be “in transit” between locations?</td><td><b>No in v1</b> — <code>transfer_out</code> + <code>transfer_in</code> post atomically. A later bucket is excluded from both locations’ on-hand until received.</td><td>R2, dashboard, C1.</td></tr>
+        <tr><td>Q31</td><td>How is a wrong posted count corrected?</td><td><b>New count</b> with reason “correcting prior count”; count-generated adjustments are never reversed. Opening is reversible only while it is the only movement.</td><td>R2 reversal UI, variance report.</td></tr>
+        <tr><td>Q32</td><td>Which date keeps a variance on the dashboard?</td><td><b><code>postedAt</code></b> within 14 days; the sentence prints the physical count date.</td><td>Dashboard selectors.</td></tr>
+        <tr><td>Q33</td><td>Who may invite people or grant all-sites scope?</td><td><b>owner/admin only</b>; all-sites needs a second confirmation; email is a delivery hint, identity binds on first verified login.</td><td>P4 admin console, C1, <a href="#access">Access</a>.</td></tr>
+        <tr><td>Q34</td><td>Is there a separate storekeeper role?</td><td><b>No</b> in v1 — a scope variant of supervisor/operator if a customer asks.</td><td>Role matrix, P4.</td></tr>
+        <tr><td>Q35</td><td>Do we install a design skill as a dependency?</td><td><b>No</b> — extract rules into <code>pavecon-ui</code> and run optional audits in a spike; <code>147qaz258-ead/agentskill</code> is skipped.</td><td>Skills, R3 gate G21.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Risks and scope guards</h3>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Risk</th><th>Why it bites</th><th>Guard</th></tr></thead>
+      <tbody>
+        <tr><td>Free-text sites split stock</td><td>“Site X”, “site x” and “Site X Phase 2” become three locations; the dashboard warns about the wrong one.</td><td>Normalised <code>siteKey</code>, pick-from-list with free text only on first create, registry migration later.</td></tr>
+        <tr><td>Scope creep into an ERP</td><td>Procurement, pricing, supplier portal, approvals and accounting can double the build and delay the core.</td><td>D19–D28; “not in v1” list below; one phase per gate.</td></tr>
+        <tr><td>Stock accuracy depends on discipline</td><td>A perfect ledger with no issues logged still drifts; the count exposes it but someone must count.</td><td>Make issue/delivery 3 taps; quick chips; weekly count reminder on the dashboard (text only, no push); variance reasons.</td></tr>
+        <tr><td>Phone AI does not exist</td><td>Chrome’s Prompt API is desktop-only today; promising phone AI would fail on the first site visit.</td><td>L0 rules deliver every v1 feature; L1 optional; no cloud AI in v1.</td></tr>
+        <tr><td>Model download vs phone storage</td><td>Photos already compete for IndexedDB/Cache Storage; a model download can evict or be evicted.</td><td>No model in precache; dynamic import only; desktop-first; quota errors shown early.</td></tr>
+        <tr><td>Dexie has no compound unique index</td><td>Two tabs could create the same <code>(siteKey, date, shift)</code> slot.</td><td>Transactional check in <code>createReport()</code>/<code>updateReport()</code>; server unique index later; Playwright two-tab test.</td></tr>
+        <tr><td>Legacy links and PWA start</td><td>Old <code>#/report/date</code> links and installed shortcuts must not land on a blank screen.</td><td>Resolver with tests for 0, 1 and many reports; keep <code>start_url</code> pointing at <code>#/</code>.</td></tr>
+        <tr><td>Cloud sync duplicates stock</td><td>Retrying an offline movement without an idempotency key adds bags twice.</td><td><code>clientId</code> unique in D1; append-only; server projection rebuild.</td></tr>
+        <tr><td>“AI” trust</td><td>One hallucinated quantity or silently rewritten note destroys trust in the diary as evidence.</td><td>Numbers from code; schema + catalogue validation; confirm step; before/after view; kill switch.</td></tr>
+        <tr><td>Email allowlist treated as identity</td><td>Aliases, unverified addresses, renamed accounts or a removed user on a cached device inherit or keep access to every site.</td><td>Invite + verified subject <code>(issuer, subjectId)</code> + role/site scope + Worker check on every request + short sessions + revocation + audit (D34, <a href="#access">Access</a>).</td></tr>
+        <tr><td>Stale count absorbs a movement</td><td>A count opened before a delivery posts afterwards and reports the delivery as variance, or silently wipes it out.</td><td><code>baseMovementSeq</code> must still match; otherwise blocked with “recount or review”. Corrections use a new count (D32, D33).</td></tr>
+        <tr><td>Site rename collision or split</td><td>Casing/punctuation creates a second site; renaming into an occupied slot overwrites or duplicates a report.</td><td>Versioned <code>normalizeSiteKey()</code>; <code>updateReportSlot()</code> inside the transaction; clash aborts and keeps the old name/key (D30).</td></tr>
+        <tr><td>Transfers half-posted or double-counted</td><td>A crash between two rows, or in-transit bags shown as usable, breaks both locations’ balances.</td><td>One transaction for the pair; no in-transit state in v1; a future bucket is excluded from on-hand until received (D31).</td></tr>
+        <tr><td>Design skills bring slop or drift</td><td>A generator skill swaps fonts or colours, adds animation libraries, or duplicates the design system.</td><td>Existing identity wins (Barlow, yellow/black, paper form order); extract rules into <code>pavecon-ui</code>; anti-slop checklist in G21; external tools pinned and used as audit only.</td></tr>
+        <tr><td>Hardcoded browser-AI gates</td><td>A version or VRAM check hides a working model on one browser and offers a broken one on another.</td><td>Feature-detect <code>LanguageModel.availability()</code>; mock the four states in tests; limits stay tagged VERIFY (D35).</td></tr>
+        <tr><td>“All sites” from one phone</td><td>The local dashboard only knows this device’s Dexie and would speak with false authority about other sites.</td><td>Local dashboard is field-facing; the cross-site view is cloud P8, scoped by the server resolver (D25).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <p><b>Explicitly not in this plan:</b> purchase orders and approvals, supplier portal, accounting/valuation/FIFO, barcodes or QR scanning, multi-unit conversions, push notifications, cloud AI, OCR of dockets, automatic ordering, route optimisation, equipment telematics. Each can be a later phase with its own gate.</p>
+    <p><b>Also out of scope here:</b> Paddle billing, BOQ rate edits and Entra-specific tenant rules belong to another product surface (My MaNaGeR / BOQ). Only the access principles in <a href="#access">Access &amp; sync</a> transfer to this repo.</p>
+  </div>
+
+  <h2 id="upgrades">Later upgrades — what was accepted, what waits, what was declined</h2>
+  <p class="note">
+    The re-review mixed fixes with “game changers”. Each proposal was judged on whether it prevents a real failure in an
+    offline-first field app, whether it fits an existing phase, and what it costs. Only the rows marked with a local phase
+    are in the current scope; the rest are scheduled with the cloud phases or deferred.
+  </p>
+  <div class="tablewrap">
+    <table class="tbl-tight">
+      <thead><tr><th>Proposal</th><th>Verdict</th><th>Lands in</th><th>Why / guardrail</th></tr></thead>
+      <tbody>
+        <tr><td><b>Server-authoritative ledger + idempotency</b></td><td><b>Accepted</b> — contract frozen now</td><td>C1 (GR1–GR3)</td><td>Retries, duplicate tabs and two phones logging the same delivery are normal in the field. Unique <code>client_id</code> per org, atomic transfer batch, server recomputes the balance projection; the client never sends an authoritative balance.</td></tr>
+        <tr><td><b>Immutable audit trail</b></td><td><b>Accepted</b></td><td>Local R1/R2 rows; cloud C1</td><td>Movements, reversals and counts are append-only locally; the cloud adds append-only audit rows for grant, revoke, export and level change. No blockchain, no editable history.</td></tr>
+        <tr><td><b>Tenant and multi-site isolation</b></td><td><b>Accepted</b> — contract now, build with P4/P5/P8</td><td><a href="#access">Access &amp; sync</a>, C1</td><td>Composite <code>(org_id, …)</code> keys and one scope resolver used by sync, exports and attachment URLs. This cannot be bolted on after P8 without reopening every query.</td></tr>
+        <tr><td><b>Offline conflict UX</b></td><td><b>Accepted, narrowed</b></td><td>R2 stale-count card; C1 <code>409</code> handling; L4 for reports</td><td>Keep the whole-report chooser; counts get a “recount or review” card. No field-level merge and no silent last-write-wins.</td></tr>
+        <tr><td><b>Migration and fixture tests</b></td><td><b>Accepted</b></td><td>M1 and every register migration</td><td>Pre-upgrade backup, dry-run report (rows, collisions) before writing, v2→v3 fixture with reports and photos. A migration without a fixture is a failed gate.</td></tr>
+        <tr><td><b>Spec-to-test drift guard</b></td><td><b>Accepted, lightweight</b></td><td>From M1 onward, gate evidence</td><td>Every contract row and decision names its gate or test; the gate runner fails when a gate has no PASS evidence file. No new framework and no generated spec tree.</td></tr>
+        <tr><td><b>Export / handover pack</b></td><td><b>Accepted, later</b></td><td>R5 (G25)</td><td>CSV/JSON pack for a location and date range — ledger, variance, reversals — that reconciles to the totals and works offline. A report, not a PDF redesign.</td></tr>
+        <tr><td><b>Guided Safe Mode recovery</b></td><td><b>Accepted, later</b></td><td>R5 (G25)</td><td>One diagnostics bundle plus a step-by-step repair path: export backup, retry the queue, clear cache without deleting drafts. No remote wipe from the field.</td></tr>
+        <tr><td><b>Discrepancy-first exceptions queue</b></td><td><b>Accepted, later</b></td><td>C2 (GR4), after C1 + P8</td><td>Only real rows (low/out, variance over threshold, stale or backdated count, unreceived transfer, missing diary, stuck draft), each scoped and linked to its source. Cross-site exceptions need cloud rows, so it is not v1; the local dashboard already surfaces low/out/variance.</td></tr>
+        <tr><td><b>Signed Field Receipt</b></td><td><b>Accepted, later</b></td><td>C2 (GR5)</td><td>Reproducible snapshot of a submitted revision or posted count: payload hash, revision, actor, totals, attachment hashes. Verification fails on tamper. No blockchain; an offline copy is a plain exported receipt.</td></tr>
+        <tr><td><b>Weather / delay-linked variance</b></td><td><b>Deferred</b></td><td>Revisit after C1</td><td>Interesting but correlational: weather plus the diary delay register plus variance can suggest a cause, not prove it. Needs real data first; the diary delay register stays the input and nothing is added to v1.</td></tr>
+        <tr><td><b>Raw email allowlist</b></td><td><b>Declined</b></td><td><a href="#access">Access &amp; sync</a></td><td>Email is mutable and unscoped; replace with invite + verified subject binding + role/site scope + Worker enforcement + revocation + audit (D34).</td></tr>
+        <tr><td><b>Paddle billing, BOQ rate edits, Entra tenant rules</b></td><td><b>Out of scope</b></td><td>Other product surface</td><td>My MaNaGeR / BOQ, not Pave-Con. Only the access principles transfer.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <p><b>Still deliberately out of v1:</b> in-transit transfer bucket (transfers stay atomic two-row, D31), field-level merge,
+    PDF variance pack, push notifications, cloud AI, OCR of dockets, automatic ordering. Each needs its own phase and gate before it is built.</p>
+  </div>
+
+  <h2 id="sources">Research sources (checked 23 December 2026)</h2>
+  <p class="note">Public documentation and repositories read while preparing this plan. Platform limits change; the VERIFY tag in the directive still applies at implementation time.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>On-device AI and browser limits</h3>
+      <ul class="src-list">
+        <li><a href="https://developer.chrome.com/docs/ai/prompt-api">Chrome for Developers — Prompt API</a><br><small>Gemini Nano; desktop only; 22 GB free, &gt; 4 GB VRAM; offline after download; not in Web Workers; <code>responseConstraint</code> JSON schema; availability states.</small></li>
+        <li><a href="https://learn.microsoft.com/en-us/microsoft-edge/web-platform/prompt-api">Microsoft Learn — Prompt API (Edge)</a><br><small>Experimental; Edge 158+; Aion Instruct 2.3B; 20 GB free; 3 GB VRAM; origin trial; watermark on free-form output.</small></li>
+        <li><a href="https://github.com/mlc-ai/web-llm">MLC AI — WebLLM</a><br><small>In-browser LLM on WebGPU; model download and cache backends; WebGPU mandatory; service-worker lifecycle caveats.</small></li>
+        <li><a href="https://reoapp.com.au/">Reo — construction site diary app</a><br><small>Competitor reference: daily AI briefing, procurement suggestions, docket scanning; validates the direction, but its AI is a cloud product, not an offline field promise.</small></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Inventory practice, agent skills and design guardrails</h3>
+      <ul class="src-list">
+        <li><a href="https://www.netsuite.com/portal/resource/articles/inventory-management/construction-material-management.shtml">NetSuite — Construction materials management</a><br><small>Receiving, storage, issuing, tracking and reconciliation/stock counts as the site stock lifecycle.</small></li>
+        <li><a href="https://www.mrpeasy.com/blog/what-is-reorder-point-and-reorder-point-formula/">MRPeasy — Reorder point formula</a><br><small>ROP = demand during lead time + safety stock; triggers when on-hand reaches the reorder point.</small></li>
+        <li><a href="https://github.com/addyosmani/agent-skills">addyosmani/agent-skills</a><br><small>26 engineering skills across define → plan → build → verify → review → ship; MIT; install per skill.</small></li>
+        <li><a href="https://github.com/github/spec-kit">github/spec-kit</a><br><small>Spec-driven development commands; MIT; optional for this repo.</small></li>
+        <li><a href="https://github.com/anthropics/skills">anthropics/skills</a><br><small>Reference skills, template and spec; Apache 2.0 examples.</small></li>
+        <li><a href="https://docs.github.com/en/copilot/concepts/customizations/agent-skills">GitHub Docs — Agent skills</a><br><small>Open standard; <code>.github/skills</code>, <code>.claude/skills</code>, <code>.agents/skills</code>; <code>gh skill</code> discovery.</small></li>
+        <li><a href="https://agentskills.io/">Agent Skills open standard</a><br><small><code>SKILL.md</code> format and progressive disclosure.</small></li>
+        <li><a href="https://github.com/Leonxlnx/taste-skill">Leonxlnx/taste-skill</a><br><small>“Anti-Slop Frontend Framework”: <code>design-taste-frontend</code> (v2 experimental, v1 preserved), <code>redesign-existing-projects</code>, <code>taste-copywriting</code>; MIT. Used as critique/reference, not a template generator.</small></li>
+        <li><a href="https://github.com/pbakaus/impeccable">pbakaus/impeccable</a><br><small>Design vocabulary plus anti-pattern detector, audit commands and CI outputs; Apache 2.0; heavier CLI with a Rust engine. Optional audit only, pinned.</small></li>
+        <li><a href="https://github.com/147qaz258-ead/agentskill">147qaz258-ead/agentskill</a><br><small>“agent-design-guardrails” is about designing agent applications, not visual design; low-trust single source. Reviewed and not adopted.</small></li>
+      </ul>
+    </div>
+  </div>
+
   <h2 id="ready">Readiness for implementation</h2>
   <p class="note">
     The directive's standing rules make P0 (preflight) and P1 (spikes) the first executable work. Everything below is what can stop that, in the order it bites.
@@ -578,7 +1795,7 @@
 
   <div class="tablewrap">
     <table>
-      <thead><tr><th>Blocking item</th><th>State on 30 Nov 2026</th><th>Blocks</th><th>Owner</th></tr></thead>
+      <thead><tr><th>Blocking item</th><th>State at 23 Dec 2026 re-review</th><th>Blocks</th><th>Owner</th></tr></thead>
       <tbody>
         <tr><td><b>Bindings and secrets</b> (<code>DB</code>, <code>BLOBS</code>, <code>BACKUPS</code>, <code>JOBS</code>, <code>AUTH_GATE</code>, <code>CODE_PEPPER</code>, <code>AUDIT_KEY</code>, <code>ASSETS</code>)</td><td><b>Not provisioned.</b> <code>wrangler deploy --dry-run</code> reports “No bindings found”, so directive §13's “already provisioned” is wrong</td><td>P1 scratch resources, all of P3 and later</td><td>Owner + implementation</td></tr>
         <tr><td><b>Cloudflare plan features</b></td><td>Unknown. Queues (JOBS) is a Workers Paid feature; R2, D1 and Durable Objects have usable free tiers</td><td>P2 binding wiring, P5 queue</td><td>Owner</td></tr>
@@ -592,23 +1809,44 @@
     </table>
   </div>
 
+  <div class="callout warn" id="errata">
+    <p><b>Errata and source of truth — dated 23 Dec 2026.</b> This is the single place for precedence and corrections.</p>
+    <ul style="margin:6px 0 0;padding-left:20px;color:#d6d6cf">
+      <li style="margin:4px 0"><b>Precedence:</b> where this page and build directive v3 disagree, the directive wins.</li>
+      <li style="margin:4px 0"><b>Baseline:</b> the code baseline is <code>7bb9c78</code>. Every “Fixed 2026-11-30” item is already committed there (in ancestors <code>ae8acf6</code> and <code>393881e</code>) and verified by CI run <code>46507751013</code>. The 23 Dec 2026 extension and re-review changed documentation only; <b>M1 (multi-site fix) was then implemented on 23 Dec 2026</b> on top of that baseline (gate G18 PASS, see <code>docs/evidence/G18.md</code>). Register, dashboard and assistant are still documentation only.</li>
+      <li style="margin:4px 0"><b>Q11 calibration:</b> Q11’s premise that “the contract table is blank” is false — the Shared contracts table has ten populated rows. <code>slot</code> is already a column in <code>schema-v2.sql</code>; only the partial unique index needs swapping.</li>
+      <li style="margin:4px 0"><b>Ownership:</b> the footer follows <code>LICENSE</code> for ownership and attribution.</li>
+    </ul>
+  </div>
+
   <div class="callout">
     <p><b>Verdict:</b> ready to start P0 and P1 today — the questions, the gate book and the spikes need nothing but scratch resources.
     P2 is half done already: <code>main</code> is green and the duplicate Worker config is gone (<code>7bb9c78</code>).
     <b>Not</b> ready for P3 onward: no D1/R2/Queue/DO bindings exist, no custom domain, and the repository is still public.</p>
-    <p>Two calibration corrections to carry into the directive before the terminal AI runs it:
-    Q11's premise (“the contract table is blank”) is false — the table above has ten populated rows — and the map footer now follows <code>LICENSE</code> for ownership.
-    <code>slot</code> is already a column in <code>schema-v2.sql</code>; only the partial unique index needs swapping.</p>
+  </div>
+
+  <div class="callout good">
+    <p><b>23 Dec 2026 local scope:</b> <b>M1 (multi-site fix) is built — gate G18 PASS</b> (see <a href="#multisite">Multi-site fix</a>
+    and <code>docs/evidence/G18.md</code>). Next is R1 (register foundation), then R2–R4 (register and dashboard) and A1
+    (rules assistant); these need no Cloudflare bindings, no custom domain and no repository visibility change. They can
+    start immediately on the current baseline, one phase per gate. A2 (on-device model adapter) is optional and starts only
+    after a desktop Chrome availability spike; cloud register sync stays with the existing cloud phases. The access/RBAC +
+    sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
+    implementation belongs to cloud P4/P5/P8 and C1. Exceptions and signed receipts are C2, after C1 and P8.</p>
   </div>
 
   <footer>
     <p>
       This file is a planning and debugging aid, not a deployment. It reflects the repository at
-      <code>7bb9c78</code> plus the 30 Nov 2026 stabilisation edits, and is calibrated to the
-      build directive v3 (supplied 30 Nov 2026). Where this page and the directive disagree, the directive wins.
-      Platform limits are tagged VERIFY in the directive and must be re-checked at implementation time.
+      <code>7bb9c78</code> (which already contains the 30 Nov 2026 fixes in <code>ae8acf6</code> and <code>393881e</code>),
+      calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix built on 23 Dec 2026</b>
+      (gate G18 PASS). The 23 Dec 2026 extension (register, dashboard, tiny assistant, multi-site fix, skills and build plan)
+      and the same-day re-review patches (access/RBAC + sync contract, status vocabulary, ledger edge cases, design
+      guardrails, later upgrades) were planned before M1 shipped; register, dashboard and assistant remain
+      <b>planning only</b>. Precedence and corrections are in the single <a href="#errata">errata block</a> under Readiness.
+      Platform limits and browser AI availability are tagged VERIFY and must be re-checked at implementation time.
     </p>
-    <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="../LICENSE">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
+    <p>Pave-Con Ltd — Site Diary · © 2026 garfiel-pixel, all rights reserved (see <a href="https://github.com/garfiel-pixel/SITE-diary/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>); built for Pave-Con Ltd · Author credit: <a href="https://github.com/garfiel-pixel">garfiel-pixel</a></p>
   </footer>
 </main>
 
@@ -627,7 +1865,11 @@
     api:     { name: "Worker API",         color: "#5ee0d6" },
     store:   { name: "Storage & jobs",     color: "#7bd88f" },
     identity:{ name: "Identity providers", color: "#6ea8fe" },
-    ops:     { name: "Operations",         color: "#ff9f6e" }
+    ops:     { name: "Operations",         color: "#ff9f6e" },
+    logic:   { name: "Domain logic",       color: "#7bd88f" },
+    ledger:  { name: "Local ledger (Dexie)", color: "#5ee0d6" },
+    ai:      { name: "Assistant & guardrails", color: "#c792ea" },
+    model:   { name: "Model adapters",     color: "#6ea8fe" }
   };
 
   function n(id, label, sub, layer, col, row, extra) {
@@ -657,7 +1899,7 @@
         failure: "A demo secret here is not a secret; a flag typo silently disables a feature."
       }),
 
-      n("gate", "ActivationGate", "12-box demo code", "screen", 1, 0, {
+      n("activationGate", "ActivationGate", "12-box demo code", "screen", 1, 0, {
         risk: 3, files: ["app/src/components/ActivationGate.tsx"], desc: "Local SHA-256 compare against one hard-coded demo code. Its own comments say “DEMO GATE, NOT SECURITY”. Stores activation=on in Dexie.",
         failure: "No accounts, no roles, no revocation, no audit. Clearing site data is a full reset. It cannot support a manager seeing other people’s reports."
       }),
@@ -751,18 +1993,18 @@
       })
     ],
     edges: [
-      ["index", "main"], ["main", "app"], ["config", "app"], ["config", "gate"],
-      ["app", "gate"], ["app", "home"], ["app", "diary"], ["app", "settings"],
+      ["index", "main"], ["main", "app"], ["config", "app"], ["config", "activationGate"],
+      ["app", "activationGate"], ["app", "home"], ["app", "diary"], ["app", "settings"],
       ["app", "connection"], ["app", "sw"], ["app", "weather"], ["app", "manifest"],
       ["home", "route"], ["diary", "route"], ["diary", "db"], ["diary", "autosave"],
       ["diary", "build"], ["diary", "photos"], ["diary", "undo"],
-      ["photos", "shrink"], ["shrink", "db"], ["gate", "db"], ["autosave", "db"],
+      ["photos", "shrink"], ["shrink", "db"], ["activationGate", "db"], ["autosave", "db"],
       ["sync", "db"], ["seed", "db"], ["build", "pdfmake"], ["build", "db"],
       ["build", "shrink"], ["build", "download"], ["lazy", "build"], ["lazy", "sw"],
       ["sw", "index"], ["manifest", "sw"], ["hosting", "index"], ["hosting", "sw"],
       ["hosting", "headers"]
     ],
-    riskEdges: [["lazy", "build"], ["lazy", "sw"], ["gate", "db"], ["sync", "db"], ["hosting", "index"]]
+    riskEdges: [["lazy", "build"], ["lazy", "sw"], ["activationGate", "db"], ["sync", "db"], ["hosting", "index"]]
   };
 
   const TARGET = {
@@ -853,7 +2095,7 @@
         planned: true, files: ["new apps/api/src/jobs/*"], desc: "Work off the request path: official PDF rendering (only if GS3 passes), orphan cleanup, nightly projection reconciliation and retention. No server thumbnails — the device makes them.",
         failure: "Rendering or emailing on the request path makes a submit time out on a weak connection."
       }),
-      n("gate", "Durable Object gate", "AUTH_GATE · redeem + throttle", "store", 3, 4, {
+      n("authGate", "Durable Object gate", "AUTH_GATE · redeem + throttle", "store", 3, 4, {
         planned: true, risk: 2, files: ["new apps/api/src/do/gate.ts"], desc: "One object per identity family: atomic single-use redemption of enrolment links and a global failure budget. The rate-limit binding is per-colo and D1 counters would turn an attack into writes, so neither is used for login.",
         failure: "Two isolates redeeming the same link at once is a correctness bug, not just a rate problem; a single-writer object is the only fix."
       }),
@@ -900,17 +2142,17 @@
       ["pdfReuse", "apiClient"], ["apiClient", "router"], ["authGuard", "manager"],
       ["router", "auth"], ["router", "scope"], ["router", "reports"],
       ["router", "photosvc"], ["router", "pdfsvc"], ["router", "audit"],
-      ["auth", "codes"], ["auth", "passkey"], ["auth", "access"], ["auth", "gate"],
+      ["auth", "codes"], ["auth", "passkey"], ["auth", "access"], ["auth", "authGate"],
       ["auth", "d1"], ["auth", "contracts"], ["scope", "d1"], ["reports", "d1"],
       ["reports", "search"], ["reports", "idem"], ["reports", "queue"],
       ["reports", "contracts"], ["reports", "proj"], ["apiClient", "contracts"],
       ["dash", "contracts"], ["search", "contracts"],
       ["photosvc", "r2"], ["photosvc", "idem"], ["pdfsvc", "r2"], ["pdfsvc", "d1"],
       ["audit", "d1"], ["audit", "logs"], ["codes", "d1"], ["passkey", "d1"],
-      ["access", "d1"], ["gate", "d1"], ["d1", "backup"],
+      ["access", "d1"], ["authGate", "d1"], ["d1", "backup"],
       ["r2", "backup"], ["managerCode", "codes"], ["manager", "authGuard"]
     ],
-    riskEdges: [["managerCode", "apiClient"], ["syncClient", "apiClient"], ["auth", "codes"], ["scope", "d1"], ["reports", "idem"], ["gate", "d1"], ["reports", "contracts"]]
+    riskEdges: [["managerCode", "apiClient"], ["syncClient", "apiClient"], ["auth", "codes"], ["scope", "d1"], ["reports", "idem"], ["authGate", "d1"], ["reports", "contracts"]]
   };
 
   const LOGIN = {
@@ -982,7 +2224,394 @@
     riskEdges: [["lookup", "d1"], ["session", "scope"], ["scope", "dashboard"]]
   };
 
-  const GRAPHS = { current: CURRENT, target: TARGET, login: LOGIN };
+  /* ================= 23 Dec 2026 planned scope ================= */
+
+  const REGISTER = {
+    title: "Register + dashboard (planned)",
+    note: "Planned 23 Dec 2026, not built. The movement ledger is canonical; balance, variance, snippets and order lists are derived. Dashed boxes are planned. Cloud sync joins the existing P5/P7/P8 phases later.",
+    cols: ["screen", "logic", "ledger", "runtime", "api", "store"],
+    nodes: [
+      n("regHome", "Register home", "locations · item cards · − / +", "screen", 0, 0, {
+        risk: 2, planned: true, files: ["new app/src/register/RegisterHome.tsx"],
+        desc: "Location chips, recent/pinned items and a card per item with on-hand, unit, status pill and big Issue / Delivery buttons. Opens from Home or a bottom tab.",
+        failure: "If the balance is computed in this component instead of the ledger module, the dashboard and report drift from the item card."
+      }),
+      n("itemDetail", "Item detail", "running ledger · levels · variance", "screen", 0, 1, {
+        planned: true, files: ["new app/src/register/ItemDetail.tsx"],
+        desc: "One item at one location: on-hand, reorder level, order-up-to, supplier, running movement list with in/out/balance, posted counts and reversals.",
+        failure: "An edit button on a movement row would break the append-only rule; only Reverse is allowed."
+      }),
+      n("moveSheet", "Quick movement sheet", "Delivery · Issue · Return · Transfer · Adjust", "screen", 0, 2, {
+        risk: 2, planned: true, files: ["new app/src/register/MovementSheet.tsx"],
+        desc: "The main recording surface. Type is chosen by the button that opened it; qty uses chips (1/5/10/40) or a number pad; today, location and last reference are defaults. Save button states the result.",
+        failure: "Too many required fields or a slow save makes people stop recording; the common path must stay three taps with no typing."
+      }),
+      n("countSheet", "Stock count sheet", "system vs counted · variance reason", "screen", 0, 3, {
+        risk: 3, planned: true, files: ["new app/src/register/CountSheet.tsx"],
+        desc: "Snapshots expected quantities, lets the counter type only the items that differ, shows live variance, requires a reason chip for each non-zero line and posts everything in one transaction.",
+        failure: "Posting without a snapshot or without a reason turns variance into an unexplained number and destroys the audit trail."
+      }),
+      n("varianceReport", "Variance report", "by item · site · period", "screen", 0, 4, {
+        planned: true, files: ["new app/src/register/VarianceReport.tsx"],
+        desc: "Opening, received, issued, expected, counted, variance and reason for a date range and location. CSV / copy text in v1; PDF later reuses the existing renderer.",
+        failure: "If this recomputes its own totals instead of reading the ledger, it will disagree with the count that created it."
+      }),
+      n("overview", "Dashboard / Overview", "snippet cards · order list · today", "screen", 0, 5, {
+        risk: 2, planned: true, files: ["new app/src/dashboard/Overview.tsx"],
+        desc: "One field-facing screen: Needs attention snippets, today’s diaries and stock actions. Reads selectors only; no maths in JSX.",
+        failure: "If it queries Dexie directly, the assistant and order list will produce different sentences for the same stock."
+      }),
+      n("assistantSheet", "Assistant sheet", "rules first · model optional", "screen", 0, 6, {
+        planned: true, files: ["new app/src/assistant/AssistantSheet.tsx"],
+        desc: "Opened from Register, Diary or Overview. L0 actions are deterministic buttons; L1 note-to-draft and tidy-notes appear only when the adapter reports available.",
+        failure: "A model call in the render path or an auto-save would make the assistant slow and untrustworthy."
+      }),
+      n("diaryMaterials", "Diary materials", "one-tap issue link (R4)", "screen", 0, 7, {
+        planned: true, files: ["app/src/diary/DiaryScreen.tsx"],
+        desc: "A material row that matches a stock item gets a “Take from stock” chip which opens the Issue sheet with reportId pre-linked. Nothing is deducted automatically.",
+        failure: "Matching by free-text name instead of item id would deduct the wrong product."
+      }),
+
+      n("ledgerLogic", "register/ledger.ts", "balance · status · variance · guards", "logic", 1, 0, {
+        risk: 3, planned: true, files: ["new app/src/register/ledger.ts"],
+        desc: "Pure domain functions: movement sign, balance, status (out/low/ok), order suggestion, variance, reversal, slot guard, rebuildBalances. The only place stock arithmetic lives.",
+        failure: "Two implementations of the balance formula is the single most likely register bug; keep it pure and tested."
+      }),
+      n("selectors", "selectors.ts", "one source for every snippet", "logic", 1, 1, {
+        risk: 2, planned: true, files: ["new app/src/register/selectors.ts"],
+        desc: "Builds dashboard cards, describeStock() sentences and the order list from balances + levels + recent counts. Shared by Overview and the rules assistant.",
+        failure: "A second string template in a component makes “10 bags left” appear differently on two screens."
+      }),
+      n("orderList", "Order list builder", "low items → copy / share text", "logic", 1, 2, {
+        planned: true, files: ["new app/src/register/selectors.ts"],
+        desc: "Groups low/out items by location or supplier into a plain-text list with on-hand and suggested quantity. Never places an order.",
+        failure: "Including sample items or items without a reorder level pollutes the supplier message."
+      }),
+      n("guards", "Domain guards", "no negative · unit lock · slot guard", "logic", 1, 3, {
+        risk: 3, planned: true, files: ["new app/src/register/ledger.ts", "app/src/db.ts"],
+        desc: "Rejects issues above on-hand, locks the unit after first movement, keeps transfers atomic, requires reasons, and checks (siteKey, date, shift) inside a transaction.",
+        failure: "A guard that lives only in the form is bypassed by undo, sync replay or a second tab."
+      }),
+      n("noteParser", "Note → draft parser", "rules; model optional", "logic", 1, 4, {
+        planned: true, files: ["new app/src/assistant/draft.ts"],
+        desc: "Turns a typed note into a proposed movement. L0 handles chips and a few fixed patterns; L1 uses the model with a JSON schema, then validates against the catalogue. Always returns a draft.",
+        failure: "Guessing an item or quantity without asking is worse than doing nothing; low confidence must ask."
+      }),
+      n("sampleReg", "Sample register", "badged · deletable", "logic", 1, 5, {
+        planned: true, files: ["new app/src/register/seed.ts"],
+        desc: "A small sample location and items (including Cement at 10 bags, low) so the dashboard has something to show on first run. Clearly badged SAMPLE; excluded from real totals once deleted.",
+        failure: "Sample cement appearing in a real order list would be embarrassing; filter by isSample."
+      }),
+
+      n("dexieReg", "Dexie v3 register tables", "items · locations · levels · movements · counts · balances", "ledger", 2, 0, {
+        risk: 3, planned: true, files: ["app/src/db.ts", "new app/src/register/db.ts"],
+        desc: "Six tables added in one version bump beside reports and photos. Movements and counts are append-only; balances is a rebuildable cache.",
+        failure: "A bad upgrade or missing index blocks the app at boot; test from a real v2 fixture with reports and photos."
+      }),
+      n("balances", "stockBalances (derived)", "rebuildable cache", "ledger", 2, 1, {
+        risk: 2, planned: true, files: ["new app/src/register/ledger.ts"],
+        desc: "Per item + location on-hand, updated in the same transaction as each movement. rebuildBalances() must produce the same rows from stockMovements alone.",
+        failure: "If the cache and ledger disagree, the dashboard lies. Rebuild test and a repair action on boot cover it."
+      }),
+      n("stockCounts", "stockCounts + lines", "posted once · expected snapshot", "ledger", 2, 2, {
+        risk: 2, planned: true, files: ["app/src/db.ts", "new app/src/register/ledger.ts"],
+        desc: "Local shape is one stockCounts row: header fields plus lines[{itemId, expected, counted, variance, reason}], baseMovementSeq and status draft|posted. Posting writes adjustment movements and flips status in one transaction; D1 normalises the same shape to header + lines.",
+        failure: "A count posted twice would double the adjustment; idempotent clientId and status guard prevent it."
+      }),
+      n("outboxReg", "Register outbox", "clientId idempotency", "ledger", 2, 3, {
+        planned: true, files: ["new app/src/sync.ts", "new app/src/register/outbox.ts"],
+        desc: "Local movement and count rows carry syncState and a UUID clientId. Cloud sync later replays them through the existing backoff and locks.",
+        failure: "Retrying without a unique clientId adds stock twice on the server."
+      }),
+
+      n("regUndo", "Undo / reversal", "unsynced undo · posted reversal", "runtime", 3, 0, {
+        planned: true, files: ["new app/src/components/undo.ts", "new app/src/register/ledger.ts"],
+        desc: "A fresh unsynced movement can be undone within 6 seconds. Anything already synced or posted is corrected with a reversal row and a reason.",
+        failure: "Deleting a posted movement breaks the audit trail; the undo path must check syncState first."
+      }),
+      n("liveDash", "useLiveQuery", "dashboard recompute", "runtime", 3, 1, {
+        planned: true, files: ["new app/src/dashboard/Overview.tsx"],
+        desc: "Dexie live queries keep balances, snippets and counts current when a movement is saved, with no refresh button and no network.",
+        failure: "A broad query over all movements on every keystroke can jank low-end phones; query balances and only the last N movements."
+      }),
+      n("shareOrder", "Copy / share order list", "plain text · WhatsApp-friendly", "runtime", 3, 2, {
+        planned: true, files: ["new app/src/register/selectors.ts", "new app/src/dashboard/Overview.tsx"],
+        desc: "Copies the generated list to the clipboard or opens the Web Share sheet; no supplier integration and no automatic send.",
+        failure: "A stale list copied after stock changed misleads the order; regenerate at tap time."
+      }),
+      n("swReg", "Service worker", "no model in precache", "runtime", 3, 3, {
+        risk: 1, planned: true, files: ["app/vite.config.ts"],
+        desc: "Register screens and pure logic are small enough to precache with the shell. The optional assistant adapter is lazy; no model weights are ever precached.",
+        failure: "Precaching a large model would blow the install budget and evict photos; keep it network/user-initiated only."
+      }),
+
+      n("regApi", "Register API (planned)", "append movement · post count", "api", 4, 0, {
+        planned: true, risk: 2, files: ["new apps/api/src/register/*"],
+        desc: "Cloud phase only: idempotent append of movements and counts, server-side validation, scope resolver, audit row. Rejects edits to existing rows.",
+        failure: "A PUT/PATCH endpoint for movements would allow history rewriting; expose append and reverse only."
+      }),
+      n("syncReg", "Register sync (planned)", "outbox → API · idempotent", "api", 4, 1, {
+        planned: true, risk: 2, files: ["new app/src/sync.ts"],
+        desc: "Replays the register outbox with clientId and base state, pauses on 401 instead of dropping, and pulls balances for the manager view later.",
+        failure: "Silently dropping a queued movement on a 401 loses stock records."
+      }),
+      n("projReg", "Balance projection (planned)", "server rebuild from ledger", "api", 4, 2, {
+        planned: true, files: ["new apps/api/src/readmodel/*"],
+        desc: "Server-side balances and variance totals rebuilt from canonical movements and posted counts; never hand-edited (L12).",
+        failure: "Hand-maintained totals drift from the ledger and the manager dashboard contradicts the field."
+      }),
+
+      n("d1Reg", "D1 stock tables (planned)", "movements append-only · unique clientId", "store", 5, 0, {
+        planned: true, risk: 2, files: ["new docs/backend/schema-v2.sql"],
+        desc: "stock_items, stock_locations, stock_levels, stock_movements (unique client_id), stock_counts, stock_count_lines; CHECKs for positive qty and reason on adjustments; composite org keys.",
+        failure: "No transactions across requests means posting a count must be one atomic D1 batch; otherwise header and lines diverge."
+      }),
+      n("r2Docket", "R2 docket photos (later)", "optional delivery photo", "store", 5, 1, {
+        planned: true, files: ["new apps/api/src/photos/*"],
+        desc: "Optional photo of a delivery docket attached to a receipt, stored like diary photos after client-side shrink. Not in local v1.",
+        failure: "Photo storage quota and privacy apply exactly as for diary photos; keep it optional."
+      }),
+      n("auditReg", "Audit trail (planned)", "who · what · when", "store", 5, 2, {
+        planned: true, files: ["new apps/api/src/audit.ts"],
+        desc: "Immutable rows for movement create, reversal, count post, level change and export, with actor, request id and time.",
+        failure: "Without audit, a shrinkage dispute cannot show who changed what."
+      })
+    ],
+    edges: [
+      ["regHome", "ledgerLogic"], ["itemDetail", "ledgerLogic"], ["moveSheet", "ledgerLogic"],
+      ["countSheet", "ledgerLogic"], ["varianceReport", "ledgerLogic"], ["overview", "selectors"],
+      ["assistantSheet", "selectors"], ["assistantSheet", "noteParser"], ["diaryMaterials", "moveSheet"],
+      ["ledgerLogic", "dexieReg"], ["ledgerLogic", "guards"], ["selectors", "balances"],
+      ["orderList", "selectors"], ["noteParser", "guards"], ["sampleReg", "dexieReg"],
+      ["dexieReg", "balances"], ["dexieReg", "stockCounts"], ["moveSheet", "regUndo"],
+      ["countSheet", "regUndo"], ["liveDash", "balances"], ["overview", "liveDash"],
+      ["overview", "orderList"], ["orderList", "shareOrder"], ["outboxReg", "dexieReg"],
+      ["syncReg", "outboxReg"], ["regApi", "d1Reg"], ["regApi", "auditReg"],
+      ["projReg", "d1Reg"], ["regApi", "r2Docket"], ["swReg", "regHome"]
+    ],
+    riskEdges: [["ledgerLogic", "dexieReg"], ["moveSheet", "ledgerLogic"], ["countSheet", "ledgerLogic"], ["overview", "selectors"], ["syncReg", "regApi"]]
+  };
+
+  const ASSISTANT = {
+    title: "Tiny assistant (planned)",
+    note: "Rules first, model optional. L0 runs everywhere and offline. L1 is a lazy adapter to the browser built-in model on supported desktops; cloud AI is not in v1. Nothing is saved without a confirm tap.",
+    cols: ["screen", "logic", "ai", "model", "ops"],
+    nodes: [
+      n("aSheet", "Assistant sheet", "buttons in Register, Diary, Overview", "screen", 0, 0, {
+        risk: 1, planned: true, files: ["new app/src/assistant/AssistantSheet.tsx"],
+        desc: "One sheet with large action buttons: Today’s briefing, What to order, Explain variance, Tidy notes, Log from a note. L1 buttons appear only when the adapter is ready.",
+        failure: "If the sheet opens a chat box with no actions, it becomes slower than just reading the dashboard."
+      }),
+      n("aSnippets", "Dashboard snippets", "deterministic templates", "screen", 0, 1, {
+        planned: true, files: ["new app/src/register/selectors.ts"],
+        desc: "The same describeStock() strings used on Overview; the assistant never rewrites a number.",
+        failure: "Duplicating templates here breaks the single-source rule."
+      }),
+      n("aDraftCard", "Confirm draft card", "user accepts or edits", "screen", 0, 2, {
+        risk: 2, planned: true, files: ["new app/src/assistant/ConfirmDraft.tsx"],
+        desc: "Shows the parsed or generated draft with editable fields and a clear Confirm button. Nothing reaches Dexie until Confirm; Cancel leaves no trace.",
+        failure: "Auto-saving a model draft would put wrong stock or wrong diary text into the record."
+      }),
+
+      n("aRouter", "Intent router", "rules · no model needed", "logic", 1, 0, {
+        planned: true, files: ["new app/src/assistant/router.ts"],
+        desc: "Maps each button to a pure action. No free-form chat in v1, so there is no ambiguous intent to guess.",
+        failure: "A chat-first router adds prompt-injection and ambiguity for no gain on a three-button assistant."
+      }),
+      n("aNarrator", "Template narrator", "low stock · variance · day brief", "logic", 1, 1, {
+        planned: true, files: ["new app/src/register/selectors.ts"],
+        desc: "L0 briefing assembled from the same selectors as the dashboard: count low items, first two sentences, diary status. Deterministic and testable.",
+        failure: "If it computes its own totals, it can tell the user to order the wrong amount."
+      }),
+      n("aContext", "Context builder", "minimal snapshot · no photos", "logic", 1, 2, {
+        risk: 2, planned: true, files: ["new app/src/assistant/context.ts"],
+        desc: "Builds the smallest input a model needs: the text to tidy or the note to parse, plus item/location names and units for validation. No photos, no full report, no worker list.",
+        failure: "Sending the whole diary or worker names to a model violates data minimisation even when inference is local."
+      }),
+      n("aRulesParser", "Rules parser", "chips and fixed patterns", "logic", 1, 3, {
+        planned: true, files: ["new app/src/assistant/draft.ts"],
+        desc: "L0 note handling for a few fixed patterns (for example “+40 cement Site X”), always shown as a draft; anything unclear asks the user to use the movement sheet instead.",
+        failure: "Regex over free text silently misreads “40 bags” as 40 pallets; keep patterns narrow and confirm."
+      }),
+
+      n("aGuard", "Guardrails", "numbers from code · schema · confirm", "ai", 2, 0, {
+        risk: 3, planned: true, files: ["new app/src/assistant/guard.ts"],
+        desc: "Central policy: no write without confirm, no numeric value from model output for stock, schema + catalogue validation, length caps, timeout, label as draft, feature flag check.",
+        failure: "Guards scattered across components get skipped on one path; keep them in one module and test it."
+      }),
+      n("aValidate", "Schema validation", "JSON schema / regex", "ai", 2, 1, {
+        risk: 2, planned: true, files: ["new app/src/assistant/validate.ts"],
+        desc: "Movement drafts must match a fixed shape and resolve to an existing item, location, unit and a positive quantity. Free text output is only ever a suggestion for a text field.",
+        failure: "Trusting JSON.parse alone lets a model invent an item or a negative quantity."
+      }),
+      n("aFlags", "Feature flag / kill switch", "assistant: off | rules | on-device", "ai", 2, 2, {
+        planned: true, files: ["app/src/config.ts"],
+        desc: "Default rules. On-device requires the flag and a successful probe; switching back to rules hides every model entry point immediately.",
+        failure: "A model path that cannot be turned off cannot be fixed quickly in the field."
+      }),
+      n("aAudit", "AI label + local log", "draft, not saved", "ai", 2, 3, {
+        planned: true, files: ["new app/src/assistant/guard.ts"],
+        desc: "Labels assistant text as a draft, records locally whether an accepted note was assistant-assisted, and never logs prompts to a server in v1.",
+        failure: "Unlabelled generated text in an evidence diary makes provenance unclear."
+      }),
+
+      n("aProbe", "Availability probe", "LanguageModel.availability()", "model", 3, 0, {
+        risk: 2, planned: true, files: ["new app/src/assistant/model.ts"],
+        desc: "Checks typeof LanguageModel, then availability() with the same options used for create(). Maps available/downloadable/downloading/unavailable to UI state. Never runs at boot.",
+        failure: "Calling create() on an unsupported phone throws; probing first keeps the UI clean."
+      }),
+      n("aOnDevice", "On-device adapter (planned)", "Chrome/Edge desktop only", "model", 3, 1, {
+        risk: 2, planned: true, files: ["new app/src/assistant/model.ts"],
+        desc: "Dynamic import. Creates one session on user gesture, supports download progress, tidy/summarise/draft with responseConstraint, abort and idle destroy. Not used in Web Workers.",
+        failure: "A missing API or evicted model must degrade to L0, never block the sheet."
+      }),
+      n("aCloud", "Cloud adapter (off)", "not v1 · needs API + policy", "model", 3, 2, {
+        planned: true, files: ["future only"],
+        desc: "Placeholder for docket OCR or manager summaries. Requires a Worker proxy, org opt-in, cost cap and legal sign-off; not built in this plan.",
+        failure: "A key in the client or silent upload of site data would be a breach, not a feature."
+      }),
+      n("aFallback", "Rules fallback", "always available", "model", 3, 3, {
+        planned: true, files: ["new app/src/assistant/router.ts"],
+        desc: "If probe is unavailable, download fails, the call times out or output fails validation, the action falls back to the L0 answer or opens the manual sheet.",
+        failure: "An error dialog for an optional helper is worse than simply not offering it."
+      }),
+
+      n("aBrowserModel", "Built-in model (browser)", "Gemini Nano / Aion · desktop", "ops", 4, 0, {
+        planned: true, files: ["browser-owned"],
+        desc: "Downloaded and managed by the browser, shared across sites, offline after download, may be evicted when disk is low. Version and availability are VERIFY items.",
+        failure: "Platform limits change; re-check Chrome/Edge docs at implementation time and record browser versions in evidence."
+      }),
+      n("aCloudProxy", "Worker AI proxy (not v1)", "no key in client", "ops", 4, 1, {
+        planned: true, files: ["future only"],
+        desc: "The only acceptable place for a cloud model key and rate limit, if L2 is ever approved.",
+        failure: "Calling a provider directly from the PWA exposes the key to anyone with the bundle."
+      }),
+      n("aPrivacy", "Privacy boundary", "on-device inference · minimal input", "ops", 4, 2, {
+        planned: true, files: ["app/PRIVACY.md"],
+        desc: "L1 data stays on the device; the model download is the only network use. L2 is off, so no site or worker data leaves the phone in v1.",
+        failure: "A future cloud feature must update the privacy notice and obtain explicit opt-in before shipping."
+      })
+    ],
+    edges: [
+      ["aSheet", "aRouter"], ["aSnippets", "aNarrator"], ["aRouter", "aNarrator"],
+      ["aRouter", "aContext"], ["aRouter", "aRulesParser"], ["aRulesParser", "aContext"],
+      ["aContext", "aOnDevice"], ["aContext", "aCloud"], ["aOnDevice", "aProbe"],
+      ["aProbe", "aBrowserModel"], ["aCloud", "aCloudProxy"], ["aOnDevice", "aFallback"],
+      ["aProbe", "aFallback"], ["aOnDevice", "aGuard"], ["aRulesParser", "aGuard"],
+      ["aNarrator", "aGuard"], ["aGuard", "aValidate"], ["aGuard", "aFlags"],
+      ["aDraftCard", "aValidate"], ["aSheet", "aDraftCard"], ["aGuard", "aAudit"],
+      ["aOnDevice", "aPrivacy"]
+    ],
+    riskEdges: [["aContext", "aOnDevice"], ["aOnDevice", "aBrowserModel"], ["aDraftCard", "aValidate"], ["aSheet", "aRouter"]]
+  };
+
+  const MULTISITE = {
+    title: "Multi-site diary fix (built · G18)",
+    note: "Built 23 Dec 2026 (M1, gate G18 PASS). The store already allowed many reports per date; the route and lookup collapsed them. The fix adds an id route, a date landing and a (siteKey, date, shift) slot guard. Only the two cloud-key boxes remain planned.",
+    cols: ["screen", "logic", "ledger", "ops"],
+    nodes: [
+      n("mHome", "Home (grouped by date)", "New report button · rows open by id", "screen", 0, 0, {
+        risk: 2, files: ["app/src/Home.tsx"],
+        desc: "Reports grouped under each date with a count. Every row opens #/report/:id and shows site, project, shift and sync state. Primary action is always New report.",
+        failure: "Opening rows by date again silently brings back the bug."
+      }),
+      n("mNewSheet", "New report sheet", "site · date · shift · template", "screen", 0, 1, {
+        risk: 2, files: ["app/src/diary/NewReportSheet.tsx"],
+        desc: "Site is required (pick or type), project prefilled, date defaults to today, shift chips Day/Night, template Blank or Copy last report at this site. Creates the row and opens its id route.",
+        failure: "Allowing a report without a site makes the uniqueness key empty and the Home row meaningless."
+      }),
+      n("mDateLanding", "#/date/YYYY-MM-DD", "reports for that day + New", "screen", 0, 2, {
+        planned: true, files: ["app/src/diary/DateLanding.tsx", "app/src/lib/route.ts"],
+        desc: "A small day view listing every report for a date with site and shift, plus “New report for this date”. Legacy links with 0 or many reports land here.",
+        failure: "Without a landing, legacy links with two reports have no safe destination."
+      }),
+      n("mLegacy", "Legacy #/report/date", "1 → id · 0 or many → date landing", "screen", 0, 3, {
+        planned: true, files: ["app/src/lib/route.ts"],
+        desc: "Resolves the old URL shape: exactly one report replaces the hash with its id; none or several goes to the date landing. Bookmarks and installed shortcuts keep working.",
+        failure: "Redirecting to the first report silently hides the others again."
+      }),
+      n("mEditor", "DiaryScreen", "loads by report id", "screen", 0, 4, {
+        risk: 2, files: ["app/src/diary/DiaryScreen.tsx", "app/src/diary/DateLanding.tsx"],
+        desc: "Loads db.reports.get(id) instead of reportForDate(). Date becomes an explicit field with a slot re-check; same-site copy; no cross-site DateNav.",
+        failure: "Keeping reportForDate() anywhere in the editor load path re-creates the collision."
+      }),
+      n("mPdf", "PDF per report", "unchanged renderer · adds shift", "screen", 0, 5, {
+        planned: true, files: ["app/src/pdf/build.ts"],
+        desc: "The same pdfmake builder renders the loaded report; the header gains the shift. Two reports on one day produce two independent PDFs.",
+        failure: "A PDF built from a date lookup instead of the loaded report could export the wrong site."
+      }),
+
+      n("mRoute", "route.ts", "#/report/:id · #/date/:date", "logic", 1, 0, {
+        risk: 2, files: ["app/src/lib/route.ts", "app/src/App.tsx"],
+        desc: "Single router gains report id and date landing routes, plus the legacy resolver. Back/Forward and deep links keep working through the same hashchange contract.",
+        failure: "A second router or a state-only screen switch breaks refresh and PWA start."
+      }),
+      n("mCreate", "createReport()", "slot guard · same-site copy", "logic", 1, 1, {
+        risk: 2, files: ["app/src/db.ts"],
+        desc: "One write path for new reports: normalises siteKey, checks the slot in a transaction, optionally copies the last same-site report, puts the row and returns its id.",
+        failure: "Creation logic split between Home and DiaryScreen is how duplicate slots get through."
+      }),
+      n("mCopyLast", "lastReportForSite()", "same site · before (date, shift)", "logic", 1, 2, {
+        planned: true, files: ["app/src/db.ts"],
+        desc: "Replaces lastReportBefore(). Orders by date then day→night, filters by siteKey, so a night shift can copy the same day’s day report and never another site.",
+        failure: "The current helper ignores site and can copy a different site’s workforce and equipment."
+      }),
+      n("mDateEdit", "Date edit guard", "moving a report re-checks the slot", "logic", 1, 3, {
+        planned: true, files: ["app/src/diary/DiaryScreen.tsx"],
+        desc: "Changing the date field checks (siteKey, newDate, shift) before saving and offers Open existing or change shift on a clash. Prev/next arrows open the date landing, not a silent move.",
+        failure: "A navigation control that edits the date can move a report into another site’s slot without warning."
+      }),
+      n("mDupGuard", "Duplicate guard", "siteKey + date + shift", "logic", 1, 4, {
+        risk: 3, files: ["app/src/db.ts"],
+        desc: "Transactional uniqueness check for the business slot; Dexie cannot enforce a compound unique index, so the guard and tests carry it. Mirrors the D1 partial unique index.",
+        failure: "A check outside the transaction passes in two tabs at once; the second write must re-check and lose cleanly."
+      }),
+
+      n("mDexieV3", "Dexie v3 migration", "shift · siteKey · [siteKey+date+shift]", "ledger", 2, 0, {
+        risk: 3, files: ["app/src/db.ts", "app/src/lib/backup.ts", "app/scripts/dry-run-v3.mjs"],
+        desc: "Adds shift (default day) and siteKey to every report, adds indexes, keeps ids and photos intact. Upgrade test from a real v2 fixture.",
+        failure: "Dropping or rewriting rows loses reports and photos; the upgrade must be additive only."
+      }),
+      n("mReportRow", "Report row", "id UUID · date · shift · siteKey", "ledger", 2, 1, {
+        planned: true, files: ["app/src/db.ts"],
+        desc: "Existing Report shape plus the two new fields. id remains the route key; (siteKey, date, shift) is the business slot; siteId arrives with the cloud registry.",
+        failure: "Storing the business key only in memory means reloads and sync lose it."
+      }),
+      n("mPhotos", "Photos keep reportId", "no change", "ledger", 2, 2, {
+        planned: true, files: ["app/src/db.ts", "app/src/diary/PhotoSection.tsx"],
+        desc: "Photos are already linked by report id, so a second report on the same day simply has its own photo set.",
+        failure: "Any photo query keyed by date would mix sites; none exists today and none may be added."
+      }),
+
+      n("mGate", "Gate G18", "two sites same day · legacy · migration", "ops", 3, 0, {
+        planned: true, files: ["app/e2e/g18-multisite.spec.ts", "app/scripts/site-key.test.ts"],
+        desc: "Playwright gate for the whole fix: two sites same date, duplicate slot, night shift, same-site copy, legacy redirect for 0/1/2 reports, rename clash, stale tab, v2→v3 fixture, static writer proof, plus unit tests for normalizeSiteKey.",
+        failure: "Without a two-report test the fix can regress silently to one-per-day."
+      }),
+      n("mCloudKey", "Cloud key (later)", "UNIQUE (org, site, date, shift)", "ops", 3, 1, {
+        planned: true, files: ["docs/backend/schema-v2.sql"],
+        desc: "The same business slot becomes a partial unique index in D1 when cloud sync starts; shift is already a column there.",
+        failure: "If the local and cloud keys differ, sync accepts duplicates the app blocked."
+      }),
+      n("mSiteId", "siteId (cloud)", "registry maps siteKey → siteId", "ops", 3, 2, {
+        planned: true, files: ["docs/SCALABILITY_PLAN.md"],
+        desc: "The cloud site registry replaces the normalised text key with a canonical siteId; existing reports are mapped during the registry migration.",
+        failure: "Mapping two similar free-text sites to one id merges real reports; the mapping needs review."
+      })
+    ],
+    edges: [
+      ["mHome", "mNewSheet"], ["mHome", "mRoute"], ["mNewSheet", "mCreate"],
+      ["mDateLanding", "mRoute"], ["mLegacy", "mDateLanding"], ["mEditor", "mRoute"],
+      ["mEditor", "mDexieV3"], ["mPdf", "mEditor"], ["mCreate", "mDupGuard"],
+      ["mCreate", "mDexieV3"], ["mCreate", "mCopyLast"], ["mCopyLast", "mDexieV3"],
+      ["mDateEdit", "mDupGuard"], ["mDateEdit", "mDexieV3"], ["mDupGuard", "mDexieV3"],
+      ["mRoute", "mGate"], ["mDexieV3", "mReportRow"], ["mDexieV3", "mPhotos"],
+      ["mReportRow", "mGate"], ["mCloudKey", "mReportRow"], ["mSiteId", "mCloudKey"]
+    ],
+    riskEdges: [["mCreate", "mDupGuard"], ["mEditor", "mDexieV3"], ["mGate", "mReportRow"], ["mRoute", "mGate"]]
+  };
+
+  const GRAPHS = { current: CURRENT, target: TARGET, login: LOGIN, register: REGISTER, assistant: ASSISTANT, multisite: MULTISITE };
   const NS = "http://www.w3.org/2000/svg";
   const NW = 196, NH = 66, COLW = 238, ROWH = 104, X0 = 34, Y0 = 92;
 
@@ -1003,7 +2632,6 @@
 
   function graph() { return GRAPHS[activeKey]; }
   function nodeById(g, id) { return g.nodes.find((n) => n.id === id); }
-  function layerOf(g, id) { return LAYERS[id] || LAYERS[g.cols[0]]; }
 
   function nodeMatches(nd) {
     if (riskFilter && nd.risk < 1) return false;
@@ -1021,12 +2649,15 @@
     return out;
   }
 
-  function edgePath(a, b, idx) {
+  function edgePath(a, b, laneIndex) {
     const ax = X0 + a.col * COLW, ay = Y0 + a.row * ROWH + NH / 2;
     const bx = X0 + b.col * COLW, by = Y0 + b.row * ROWH + NH / 2;
     if (a.col === b.col) {
       const cx = ax + NW;
-      const lane = cx + 26 + (idx % 5) * 9;
+      /* Lanes stay inside the 42 px gutter before the next column. The index
+         is local to the column (not the global edge index), so same-column
+         loops do not drift into a neighbouring column's boxes. */
+      const lane = cx + 10 + (laneIndex % 5) * 6;
       if (b.row > a.row) {
         const sy = ay + NH / 2 - 6, ty = by - NH / 2 + 6;
         return `M ${cx} ${sy} C ${lane} ${sy}, ${lane} ${ty}, ${bx + NW} ${ty}`;
@@ -1069,12 +2700,19 @@
 
     // edges
     const edgeEls = [];
-    g.edges.forEach(([from, to], idx) => {
+    const colLanes = {};
+    g.edges.forEach(([from, to]) => {
       const a = nodeById(g, from), b = nodeById(g, to);
       if (!a || !b) return;
+      let lane = 0;
+      if (a.col === b.col) {
+        lane = colLanes[a.col] || 0;
+        colLanes[a.col] = lane + 1;
+      }
       const path = document.createElementNS(NS, "path");
-      path.setAttribute("d", edgePath(a, b, idx));
+      path.setAttribute("d", edgePath(a, b, lane));
       const isRisk = (g.riskEdges || []).some(([x, y]) => x === from && y === to);
+      /* riskline / hot are styled with marker-end in CSS; keep the class names in sync with those rules. */
       path.setAttribute("class", "edge" + (isRisk ? " riskline" : ""));
       path.dataset.from = from; path.dataset.to = to;
       svg.appendChild(path);
@@ -1128,8 +2766,8 @@
       grp.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(nd.id); }
       });
-      grp.addEventListener("mouseenter", () => highlight(nd.id, false));
-      grp.addEventListener("mouseleave", () => highlight(selected, false));
+      grp.addEventListener("mouseenter", () => highlight(nd.id));
+      grp.addEventListener("mouseleave", () => highlight(selected));
 
       svg.appendChild(grp);
       nodeEls[nd.id] = grp;
@@ -1149,7 +2787,6 @@
       return `<span><i class="dot" style="background:${l.color}"></i>${esc(l.name)}</span>`;
     }).join("") + `<span><i class="dot" style="background:transparent;border:1.5px solid #ff6b6b"></i>High failure impact</span><span><i class="dot" style="background:transparent;border:1.5px dashed #a8a8a0"></i>Planned</span>`;
 
-    meta.textContent = g.nodes.length + " nodes · " + g.edges.length + " links";
     stageNote.textContent = g.note;
     applyFilters();
     if (selected && nodeById(g, selected)) {
@@ -1176,10 +2813,12 @@
       const show = keep.has(a) && keep.has(b);
       p.classList.toggle("dim", !show);
     });
-    if (selected) highlight(selected, true);
+    meta.textContent = g.nodes.length + " nodes · " + g.edges.length + " links" +
+      ((filter || riskFilter) ? " · " + keep.size + " shown" : "");
+    if (selected) highlight(selected);
   }
 
-  function highlight(id, force) {
+  function highlight(id) {
     const g = graph();
     const svg = canvas._svg;
     if (!svg) return;
@@ -1190,7 +2829,7 @@
 
     Object.entries(nodeEls).forEach(([nid, el]) => {
       el.classList.toggle("sel", on && nid === id);
-      if (on && !force) {
+      if (on) {
         const dim = nid !== id && !near.has(nid);
         if (filter || riskFilter) el.classList.toggle("dim", dim || !nodeMatches(nodeById(g, nid)));
         else el.classList.toggle("dim", dim);
@@ -1225,7 +2864,7 @@
     const nd = nodeById(g, id);
     if (!nd) return;
     selected = id;
-    if (!rerender && !filter && !riskFilter) highlight(id, false);
+    if (!rerender && !filter && !riskFilter) highlight(id);
 
     const deps = g.edges.filter(([, b]) => b === id).map(([a]) => a);
     const users = g.edges.filter(([a]) => a === id).map(([, b]) => b);
