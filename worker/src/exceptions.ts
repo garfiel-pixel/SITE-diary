@@ -97,7 +97,7 @@ export function buildExceptions(input: ExceptionInput): ExceptionRow[] {
         message: `${item.name} · ${location.name} — out of stock. Order about ${fmtQty(
           Math.max(level.targetQty - onHand, 0)
         )} ${item.unit}.`,
-        href: `#/register/item/${item.id}?loc=${location.id}`,
+        href: `#/register/item/${item.id}/${location.id}`,
       });
     } else if (level.reorderLevel > 0 && onHand <= level.reorderLevel) {
       out.push({
@@ -109,7 +109,7 @@ export function buildExceptions(input: ExceptionInput): ExceptionRow[] {
         message: `${item.name} · ${location.name} — ${fmtQty(onHand)} ${item.unit} left, below reorder level ${fmtQty(
           level.reorderLevel
         )}.`,
-        href: `#/register/item/${item.id}?loc=${location.id}`,
+        href: `#/register/item/${item.id}/${location.id}`,
       });
     }
   }
@@ -179,7 +179,7 @@ export function buildExceptions(input: ExceptionInput): ExceptionRow[] {
       entityType: "movement",
       entityId: m.id,
       message: `Transfer of ${fmtQty(m.qty)} ${item.unit} ${item.name} from ${location.name} on ${m.date} has not been received.`,
-      href: `#/register/item/${item.id}?loc=${location.id}`,
+      href: `#/register/item/${item.id}/${location.id}`,
     });
   }
 

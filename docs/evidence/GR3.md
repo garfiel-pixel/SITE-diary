@@ -25,3 +25,5 @@
 
 - `lastMovementAt` is `max(existing, movement.createdAt)` so out-of-order client timestamps never move it backwards.
 - Quantity rounding is 3 decimals (`roundQty`) on the server, matching the client ledger.
+
+- Follow-up: the client outbox and stale-count review card are covered by gate G26 — `docs/evidence/G26.md`.

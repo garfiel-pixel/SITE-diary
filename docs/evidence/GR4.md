@@ -23,4 +23,4 @@
 ## Not implemented (deliberately, stated in the plan)
 
 - `missing_diary` and `stuck_draft` rules: the cloud API has no diary/report table yet (P3–P5); they need the report ingest before they can link to a source row.
-- Manager exceptions UI in the app (next step).
+- Manager exceptions UI in the app — now built as part of the “Sync & team” screen (gate G26, `docs/evidence/G26.md`).

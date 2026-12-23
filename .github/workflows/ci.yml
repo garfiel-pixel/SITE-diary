@@ -147,6 +147,9 @@ jobs:
           - shard: model
             specs: >-
               e2e/g24-model.spec.ts
+          - shard: cloud
+            specs: >-
+              e2e/g26-cloud.spec.ts
     defaults:
       run:
         working-directory: app

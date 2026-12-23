@@ -42,4 +42,4 @@ npx wrangler d1 execute site-diary-db --remote --file ../worker/schema.sql --con
 
 ## Not in this step
 
-- Client outbox/sync module (`app/src/cloud/*`), redeem/sign-in screen, sync status, 409 review card, 401 pause — next step.
+- The client half is now built and covered by **G26** (`docs/evidence/G26.md`): outbox/sync (`app/src/cloud/*`), redeem/sign-in screen, sync status, 409 review card, 401 pause, exceptions + receipts panel.

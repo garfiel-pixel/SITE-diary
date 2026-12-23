@@ -25,6 +25,7 @@ import {
   openRegister,
   openRegisterItem,
   openReport,
+  openCloud,
   openVarianceReport,
 } from "../lib/route";
 import { fmtFull } from "../lib/format";
@@ -210,6 +211,14 @@ export function Overview() {
         >
           Overview
         </h2>
+        <button
+          type="button"
+          className="chip shrink-0 ml-auto"
+          data-testid="overview-cloud"
+          onClick={openCloud}
+        >
+          Sync &amp; team
+        </button>
       </div>
       <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
         {fmtFull(today)}

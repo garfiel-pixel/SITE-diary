@@ -41,7 +41,7 @@
     "artifacts": "node scripts/artifacts.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
     "test:e2e": "playwright test",
-    "test:unit": "node --test --experimental-strip-types scripts/site-key.test.ts scripts/ledger.test.ts scripts/selectors.test.ts scripts/stock-link.test.ts scripts/handover.test.ts scripts/recovery.test.ts scripts/assistant.test.ts scripts/assistant-model.test.ts",
+    "test:unit": "node --test --experimental-strip-types scripts/site-key.test.ts scripts/ledger.test.ts scripts/selectors.test.ts scripts/stock-link.test.ts scripts/handover.test.ts scripts/recovery.test.ts scripts/assistant.test.ts scripts/assistant-model.test.ts scripts/cloud.test.ts",
     "test:worker": "node --test --experimental-strip-types ../worker/tests/ledger.test.ts ../worker/tests/policy.test.ts ../worker/tests/receipts.test.ts ../worker/tests/exceptions.test.ts ../worker/tests/http.test.ts ../worker/tests/api.test.ts",
     "dry-run:v3": "node --experimental-strip-types scripts/dry-run-v3.mjs",
     "verify": "node scripts/verify.mjs"

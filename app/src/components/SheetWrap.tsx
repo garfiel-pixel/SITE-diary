@@ -3,7 +3,7 @@
    the panel while it is open. Open/close is tied to the history stack so the Back
    button closes the sheet, but it never mutates location.hash and never triggers the
    hash router. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isSheetHistoryEntry, pushSheetHistory } from "../lib/route";
@@ -90,8 +90,10 @@ export function SheetWrap({
   }, [shows, onClosed]);
 
   /* Focus the first control inside the dialog on open, and return focus to
-     whatever opened it when the dialog closes. */
-  useEffect(() => {
+     whatever opened it when the dialog closes. Layout effect so focus lands
+     inside the dialog in the same commit that makes it visible — a fast
+     keyboard user can never Tab into the page behind the modal. */
+  useLayoutEffect(() => {
     if (shows) {
       const panel = panelRef.current;
       if (!panel) return;
@@ -105,7 +107,7 @@ export function SheetWrap({
   }, [shows]);
 
   /* Escape closes; Tab and Shift+Tab can never leave the dialog. */
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shows) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const panel = panelRef.current;

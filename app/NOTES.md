@@ -1,9 +1,25 @@
 # NOTES — assumptions, verification and scope
 
-## Cloud register sync + RBAC + receipts — backend implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 server side)
+## Cloud register sync + RBAC + receipts — implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 + G26)
 
-The cloud phase started after A2. The **backend** (Cloudflare Worker + D1 + one Durable Object) is built, tested
-and deployed; the client sync module, the cloud UI and the UI touch-up are the next step.
+The cloud phase started after A2. The **backend** (Cloudflare Worker + D1 + one Durable Object) and the **client**
+(outbox, Sync & team screen, exceptions/receipts panel) are built, tested and deployed; report ingest and two-way
+merge are the next cloud phases.
+
+- **Client (`app/src/cloud/`):** `api.ts` — fetch wrapper + `localStorage` session (`pavecon.cloud`), pause flag
+  (`pavecon.cloud.paused`), `roleCan` mirroring the server matrix, `redeemInvite` / `cloudPush` / `cloudPull` /
+  `cloudExceptions` / `cloudReceipts` / `cloudVerifyReceipt` / `cloudLogout`. `outbox.ts` — `pushOutbox` sends the
+  non-sample catalogue + `pending` movements/counts with `clientId` (stored/duplicate → `uploaded`, rejected →
+  `failed`, stale count → conflict + `failed`, 401 pauses, offline is reported without touching rows); `syncNow`
+  pushes, pulls with the cursor, advances `since`, stamps `lastSyncAt`. `CloudScreen.tsx` — `#/cloud` “Sync & team”:
+  invite sign-in, status pill, pending count, Sync now (owner/supervisor), Sign out, stale-count card → variance
+  report, refused rows, and the manager panel (scoped exceptions with router-shaped links, receipts, verify).
+  Entry chips: `register-cloud` on the Register home, `overview-cloud` in the Overview header. Pull is read-only in
+  this step (cursor + counts only; no merge into Dexie yet). Sample rows never leave the device.
+- **Tests:** `app/scripts/cloud.test.ts` 12 (api + outbox, fake-indexeddb + stub fetch) → `test:unit` 52; gate **G26**
+  (`app/e2e/g26-cloud.spec.ts`, 3 tests, API mocked with `page.route`, axe light/dark, 56 px targets, static checks);
+  CI shard `cloud` (eleventh). `SheetWrap` now focuses and traps Tab in `useLayoutEffect` (fixes the G23 focus race).
+- **Worker follow-up:** exception `href`s use `#/register/item/<itemId>/<locationId>` (matches the app router).
 
 - **Deployment:** `https://site-diary.garfieldprocis.workers.dev` — one Worker (`site-diary`, `worker/src/index.ts`)
   with the existing PWA as static assets. `assets.run_worker_first: ["/api/*"]` sends only `/api/*` to the Worker;
@@ -48,9 +64,8 @@ and deployed; the client sync module, the cloud UI and the UI touch-up are the n
   export CSV, count + report receipts, verify, audit, rebuild, supervisor/pm/auditor scope checks, bad origin 403,
   logout, 404). Afterwards the database was wiped (`orgs: 0`) and the three secrets rotated; evidence in
   `docs/evidence/GR1.md`–`GR5.md`.
-- **Not built yet:** client outbox/sync (`app/src/cloud/*`), redeem/sign-in and cloud status UI, 409 review card,
-  401 pause, manager exceptions + receipts UI, UI touch-up, e2e gate for the cloud client, `missing_diary` /
-  `stuck_draft` exception rules (need report ingest), report-photo storage (R2).
+- **Not built yet:** two-way merge of pulled rows into Dexie, owner admin screen for invites/audit/rebuild (API
+  exists), `missing_diary` / `stuck_draft` exception rules (need report ingest), report-photo storage (R2).
 
 ## On-device model adapter — implemented 23 Dec 2026 (A2, gate G24)
 

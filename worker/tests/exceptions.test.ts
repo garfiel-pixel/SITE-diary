@@ -43,7 +43,7 @@ test("GR4 exceptions — out and low come only from active levels", () => {
     entityType: "balance",
     entityId: "cement:sitex",
     message: "Cement · Site X — out of stock. Order about 100 bags.",
-    href: "#/register/item/cement?loc=sitex",
+    href: "#/register/item/cement/sitex",
   });
   assert.equal(rows[1]!.rule, "low");
   assert.equal(rows[1]!.id, "low:blocks:sitex");
@@ -201,7 +201,7 @@ test("GR4 exceptions — unreceived transfers after the grace window", () => {
   assert.equal(rows[0]!.message, "Transfer of 12 bags Cement from Site X on 2026-12-21 has not been received.");
   assert.equal(rows[0]!.entityType, "movement");
   assert.equal(rows[0]!.entityId, "m-lost");
-  assert.equal(rows[0]!.href, "#/register/item/cement?loc=sitex");
+  assert.equal(rows[0]!.href, "#/register/item/cement/sitex");
   // Custom grace window.
   const quick = buildExceptions(base({ levels: [], unreceivedHours: 1, movements: [out("m-recent", "t2", NOW - 2 * HOUR)] }));
   assert.deepEqual(quick.map((r) => r.rule), ["unreceived_transfer"]);

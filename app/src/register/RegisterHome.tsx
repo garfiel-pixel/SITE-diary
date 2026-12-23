@@ -9,7 +9,7 @@ import { AssistantSheet } from "../assistant/AssistantSheet";
 import { db } from "../db";
 import type { StockBalance, StockItem, StockLevel, StockLocation } from "./types";
 import { deleteSampleRegister, stockStatus } from "./ledger";
-import { goHome, openRecovery, openRegisterItem, openVarianceReport } from "../lib/route";
+import { goHome, openCloud, openRecovery, openRegisterItem, openVarianceReport } from "../lib/route";
 import { fmtQtyUnit, levelLine } from "./format";
 import { StatusPill } from "./StatusPill";
 import { AddItemSheet } from "./AddItemSheet";
@@ -196,6 +196,14 @@ export function RegisterHome() {
           onClick={openRecovery}
         >
           Handover &amp; recovery
+        </button>
+        <button
+          type="button"
+          className="chip"
+          data-testid="register-cloud"
+          onClick={openCloud}
+        >
+          Sync &amp; team
         </button>
         {assistantEnabled() && (
           <button

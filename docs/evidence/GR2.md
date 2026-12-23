@@ -28,3 +28,5 @@
 - The Worker is on the Cloudflare free tier shape: D1 + SQLite-backed Durable Object + static assets; no R2/Queues yet.
 - `x-bootstrap-secret` bootstrap is a one-time path: once an org exists every further call is `409 already_bootstrapped`.
 - Rotating `CODE_PEPPER` invalidates all outstanding invite codes, sessions and device credentials (they are hashed with it).
+
+- Follow-up: the client half (outbox, invite redeem, 409/401 UX, team panel) is covered by gate G26 — `docs/evidence/G26.md`.

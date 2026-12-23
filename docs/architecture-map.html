@@ -229,11 +229,11 @@
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · <b>cloud backend C1 + C2 API built, tested and deployed 23 December 2026 (GR1–GR5 server side)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · <b>cloud backend C1 + C2 API built, tested and deployed 23 December 2026 (GR1–GR5 server side)</b> · <b>cloud client sync + “Sync &amp; team” UI implemented 23 December 2026 (gate G26 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
-      <span class="pill warn">Cloud API deployed · client sync + manager UI in progress</span>
+      <span class="pill ok">Cloud C1 + C2 built: API deployed + client sync + team UI (G26)</span>
       <span class="pill ok">M1 built: many diaries per day (G18)</span>
       <span class="pill ok">R1 built: register foundation (G19)</span>
       <span class="pill ok">R2 built: movements, count, variance (G20)</span>
@@ -422,8 +422,10 @@
     <code>app/e2e/g24-model.spec.ts</code> and <code>app/scripts/assistant-model.test.ts</code>. CI adds a tenth e2e
     shard (<code>model</code>). The local scope is complete. The cloud phase started the same day: the C1 + C2 API
     Worker (<code>worker/src/index.ts</code>, D1 <code>site-diary-db</code>, <code>RedemptionGate</code> Durable Object) is
-    built, tested by the 35-test worker suite and deployed on Cloudflare; the client sync, manager exceptions/receipts UI
-    and the UI touch-up follow.</p>
+    built, tested by the 35-test worker suite and deployed on Cloudflare; the client outbox, the “Sync &amp; team” screen
+    (`#/cloud`: invite sign-in, outbox push, stale-count review, 401 pause, scoped exceptions, receipt verify) and the
+    UI touch-up are built and covered by gate G26 (`docs/evidence/G26.md`). Next cloud work: report ingest, two-way
+    merge of pulled rows and photo storage.</p>
   </div>
   </div>
 
@@ -1667,8 +1669,8 @@ Report: files changed, gate evidence, deviations.</div>
     <b>A2 (on-device model adapter, opt-in) is built and G24 passes</b> (evidence: <code>docs/evidence/G24.md</code>).
     The local scope is complete. The cloud backend (C1 + C2 API: append-only D1 ledger, idempotent sync, role × site
     scope resolver, invite/redeem + revocation, audit, exceptions queue, signed receipts) is built, tested and deployed;
-    the client sync, manager exceptions/receipts UI and the UI touch-up are in progress. Evidence:
-    <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>.
+    the client sync, the “Sync &amp; team” screen (exceptions + receipts) and the UI touch-up are built and G26 passes.
+    Evidence: <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>, <code>docs/evidence/G26.md</code>.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1759,14 +1761,14 @@ Report: files changed, gate evidence, deviations.</div>
           <td>M</td>
         </tr>
         <tr>
-          <td><b>C1 · Register cloud sync + RBAC</b><br><span class="small">backend built · GR1–GR3 server side PASS · client sync in progress</span></td>
+          <td><b>C1 · Register cloud sync + RBAC</b><br><span class="small">built · GR1–GR3 server side PASS · client sync + 409/401 UX PASS (G26)</span></td>
           <td>D1 stock tables (append-only movements, counts + lines, <code>client_id</code> unique), idempotent sync, server balance projection, invite + verified-subject binding, role × site scope resolver, revocation, audit, stale-count <code>409</code>, conflict UX.</td>
           <td><b>GR1–GR3</b></td>
           <td>Replay/retry never duplicates; projection rebuild equals live; every sync/query scoped by role + site; email is not the identity key; stale count returns a review card; offline queue survives 401; revoke takes effect on the next request.</td>
           <td>L</td>
         </tr>
         <tr>
-          <td><b>C2 · Manager exceptions + receipts</b><br><span class="small">backend built · GR4–GR5 server side PASS · manager UI in progress</span></td>
+          <td><b>C2 · Manager exceptions + receipts</b><br><span class="small">built · GR4–GR5 server side PASS · team exceptions + receipts UI PASS (G26)</span></td>
           <td>Exceptions queue in the manager dashboard (low/out, variance over threshold, stale counts, backdated counts, unreceived transfers, missing diaries, stuck drafts); signed Field Receipt snapshot for submitted reports and posted counts (hash, revision, actor, totals, attachment hashes).</td>
           <td><b>GR4–GR5</b></td>
           <td>Every exception links to its source row and is site-scoped; no exception without a rule; receipt verifies against stored payload/revision and fails on tamper; no blockchain.</td>
@@ -1962,7 +1964,10 @@ Report: files changed, gate evidence, deviations.</div>
     is complete. <b>Cloud backend (C1 + C2 API) is built and deployed</b>: Worker <code>worker/src/index.ts</code>, D1
     <code>site-diary-db</code>, <code>RedemptionGate</code> Durable Object, verified by <code>worker/tests</code>
     (35 tests) and a 55-check live smoke against <code>https://site-diary.garfieldprocis.workers.dev</code>; evidence
-    <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>. Client sync, manager UI and the UI touch-up are in progress.
+    <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>. <b>Cloud client sync + “Sync &amp; team” UI are built —
+    gate G26 PASS</b> (<code>docs/evidence/G26.md</code>): outbox push with sample-row filtering, 409 stale-count
+    review, 401 pause, scoped exceptions and receipt verification. Remaining cloud work: report ingest (missing
+    diary / stuck draft), two-way merge of pulled rows and report-photo storage.
     The access/RBAC +
     sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
     implementation belongs to cloud P4/P5/P8 and C1. Exceptions and signed receipts are C2, after C1 and P8.</p>

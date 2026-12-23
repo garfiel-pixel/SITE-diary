@@ -933,7 +933,7 @@ test("GR2/GR3 API — every read is scoped by role × site; export is audited", 
   assert.equal(lowRow.entityId, "cement:sitex");
   // 30 = 28 after the count adjustment, + 2 received by the supervisor.
   assert.match(lowRow.message, /Cement · Site X — 30 bags left, below reorder level 35\./);
-  assert.equal(lowRow.href, "#/register/item/cement?loc=sitex");
+  assert.equal(lowRow.href, "#/register/item/cement/sitex");
   const varRow = ownerEx.body.exceptions[2];
   assert.equal(varRow.rule, "variance");
   assert.equal(varRow.entityId, "cnt-x");

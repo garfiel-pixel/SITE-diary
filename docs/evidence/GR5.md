@@ -26,3 +26,5 @@
 
 - Receipts are snapshots, not a ledger: no blockchain, no proof-of-work. The trust anchor is the Worker's `AUDIT_KEY` secret plus the append-only `receipts` row; a database edit that changes the payload, totals, metadata or signature is detected.
 - `AUDIT_KEY` rotation makes older receipts fail verification (`signature_invalid`) — keep the key stable in production.
+
+- Follow-up: the client receipts panel + verify/tamper states are covered by gate G26 — `docs/evidence/G26.md`.

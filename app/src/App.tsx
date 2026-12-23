@@ -12,6 +12,7 @@ import { ItemDetail } from "./register/ItemDetail";
 import { VarianceReport } from "./register/VarianceReport";
 import { RecoveryScreen } from "./register/RecoveryScreen";
 import { Overview } from "./dashboard/Overview";
+import { CloudScreen } from "./cloud/CloudScreen";
 import { startSync } from "./sync";
 import { ActivationGate } from "./components/ActivationGate";
 import { DiaryScreen } from "./diary/DiaryScreen";
@@ -195,6 +196,7 @@ function MainShell({
     else if (route.screen === "variance") document.title = "Variance report — Pave-Con";
     else if (route.screen === "recovery") document.title = "Handover & recovery — Pave-Con";
     else if (route.screen === "overview") document.title = "Overview — Pave-Con";
+    else if (route.screen === "cloud") document.title = "Sync & team — Pave-Con";
     /* Invalid deep links render home; tidy the address so refresh/reload
        cannot land on a broken route again. */
     if (
@@ -426,6 +428,8 @@ function MainShell({
           CONFIG.features.register ? <RecoveryScreen /> : <Home />
         ) : route.screen === "overview" ? (
           CONFIG.features.dashboard ? <Overview /> : <Home />
+        ) : route.screen === "cloud" ? (
+          CONFIG.features.register ? <CloudScreen /> : <Home />
         ) : (
           <Home />
         )}
