@@ -45,6 +45,10 @@ The assistant now holds a short, bounded conversation grounded in the live dashb
   shard `chat`; `verify.mjs` `gateOrder` includes G32.
 - **Not in this slice:** self-hosted weights (Qwen/Gemma via WebGPU/WASM), cloud inference through
   the Worker, persisted conversations across sheet close/reload. Evidence: `docs/evidence/G32.md`.
+- **Deployed 23 Dec 2026:** CI run `51499163822` (19/19 jobs, new `chat` shard green); version
+  `517ec2c0-3a99-4a82-add5-b0599a8456b5`; live smoke clean (`orgs: 0`), `AssistantSheet` chunk
+  serves `assistant-conversation` / `assistant-ask-clear` / `assistant-ask-source`; `assistant-model`
+  still excluded from `sw.js`.
 
 ## Remaining cloud + assistant + overview work — implemented 23 Dec 2026 (gates G27–G31)
 
