@@ -24,20 +24,25 @@ The assistant now holds a short, bounded conversation grounded in the live dashb
 - **Grounded hybrid routing (`src/assistant/answer.ts`, pure):** `buildFacts(snapshot)` is built
   from the same selectors as the Overview (briefing, order list, shared `describeVariance`
   sentence, diaries, stock lines, totals). `finaliseAnswer()` accepts a model reply only when it is
-  non-empty, ≤ `MAX_ANSWER_CHARS = 600`, not a refusal, and every number in it appears in the
-  facts (`isGrounded`); otherwise the exact rules answer from `router.ts` is shown and a quiet
-  notice explains why. Rules-sourced turns keep recomputing from the live snapshot on every render;
-  model turns keep the text they were validated with. An unclear rules question may be answered by
-  the model when grounded (`intent: "model"`). Chat never writes: `recordMovement` is still called
-  once inside `confirmDraft` only.
+  non-empty, ≤ `MAX_ANSWER_CHARS = 600`, not a refusal, has no spelled-out number words
+  (`zero|one|…|million`, which would bypass the numeric guard), and every number in it appears in
+  the facts (`isGrounded`); otherwise the exact rules answer from `router.ts` is shown and a quiet
+  notice explains why. **Live-snapshot check:** `groundModelTurn()` validates a reply against the
+  snapshot current at completion (not the one captured when the question was typed) and stores the
+  facts block as `factsKey`; `turnMatchesSnapshot()` expires a model turn whenever the live facts
+  differ, and the sheet recomputes that turn from the live snapshot as a rules answer. Rules turns
+  always recompute live. An unclear rules question may be answered by the model when grounded
+  (`intent: "model"`). Chat never writes: `recordMovement` is still called once inside
+  `confirmDraft` only.
 - **Sheet (`src/assistant/AssistantSheet.tsx`):** Ask stays in the same block after the L1 section
   (G24 Tab order unchanged); while the model is thinking, submit/examples are disabled and
   `assistant-ask-thinking` shows. Model timeout/failure appends the rules answer with a notice
   instead of blocking; abort on close cancels an in-flight chat. No network, no hard-coded colours,
   no motion, tokens only.
-- **Tests:** `app/scripts/assistant-chat.test.ts` (8 tests: history bounds, facts, number guard,
-  refusals/length, prompt shape, retry without history, timeout/abort/unavailable, retained session
-  and backend contract, static guardrails) → `npm run test:unit` 66 tests. Gate G32
+- **Tests:** `app/scripts/assistant-chat.test.ts` (9 tests: history bounds, facts, number guard,
+  spelled-number rejection, refusals/length, prompt shape, retry without history,
+  timeout/abort/unavailable, retained session and backend contract, live-snapshot validation and
+  facts-key expiry, static guardrails) → `npm run test:unit` 67 tests. Gate G32
   (`app/e2e/g32-chat.spec.ts`): follow-up sends history, session reused, grounded model replies
   accepted, unclear question answered when grounded, invented number and model failure fall back
   to rules with notices, Clear conversation resets history, offline still answers with zero `/api/`

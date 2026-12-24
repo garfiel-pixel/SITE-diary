@@ -18,8 +18,10 @@ import {
   MAX_ANSWER_CHARS,
   buildFacts,
   finaliseAnswer,
+  groundModelTurn,
   isGrounded,
   numbersInText,
+  turnMatchesSnapshot,
 } from "../src/assistant/answer.ts";
 import {
   MAX_HISTORY_CHARS,
@@ -223,6 +225,16 @@ test("G32 finaliseAnswer — grounded replies accepted, invented numbers, refusa
       .usedModel,
     false
   );
+  // Spelled-out quantities bypass the numeric guard, so they are refused.
+  for (const text of [
+    "Order ten bags of cement for Site X.",
+    "Cement is one bag short at Site X.",
+    "There are thirty bags on order.",
+  ]) {
+    const r = finaliseAnswer(text, q, snap, facts);
+    assert.equal(r.usedModel, false, text);
+    assert.deepEqual(r.answer, rule);
+  }
 
   // An unclear rules question can be answered by the model when grounded.
   const vague = "Which site is worst?";
@@ -236,6 +248,75 @@ test("G32 finaliseAnswer — grounded replies accepted, invented numbers, refusa
   const bad = finaliseAnswer("Site X needs 77 bags.", vague, snap, facts);
   assert.equal(bad.usedModel, false);
   assert.equal(bad.answer.intent, "unclear");
+});
+
+test("G32 live snapshot — model turns are validated against the current snapshot and expire when facts change", () => {
+  const q = "What is low at Site X?";
+  const oldReply = "Cement at Site X is down to 10 bags, below the reorder level of 15.";
+  const first = groundModelTurn(oldReply, q, snap);
+  assert.equal(first.source, "model");
+  assert.equal(first.factsKey, buildFacts(snap));
+  assert.equal(turnMatchesSnapshot(first, snap), true);
+
+  // Stock changes: Site X cement goes 10 → 12, order 30 → 28.
+  const changed = buildDashboard({
+    items,
+    locations,
+    levels,
+    balances: balances.map((b) =>
+      b.itemId === "cement" && b.locationId === "sitex" ? { ...b, onHand: 12 } : b
+    ),
+    movements,
+    counts,
+    reports,
+    today: TODAY,
+    now: NOW,
+  });
+  const changedFacts = buildFacts(changed);
+  assert.notEqual(changedFacts, buildFacts(snap));
+  assert.ok(changedFacts.includes("Cement · Site X — 12 bags left, below reorder level 15."));
+
+  // A reply validated against the old snapshot is stale for the new one.
+  assert.equal(turnMatchesSnapshot(first, changed), false);
+  // Validating the old reply against the live snapshot rejects the old number
+  // and returns the exact live rules answer (12 bags, not 10).
+  const live = groundModelTurn(oldReply, q, changed);
+  assert.equal(live.source, "rules");
+  assert.equal(live.factsKey, undefined);
+  assert.deepEqual(live.answer, askAssistant(q, changed));
+  assert.ok(live.answer.text.includes("12 bags left"));
+  assert.equal(live.answer.text.includes("10 bags"), false);
+
+  // Even when the old number still exists somewhere else, the facts key
+  // expires the turn so it cannot be shown as "checked against live numbers".
+  const coincidental = buildDashboard({
+    items,
+    locations,
+    levels,
+    balances: balances.map((b) =>
+      b.itemId === "cement" && b.locationId === "sitex"
+        ? { ...b, onHand: 12 }
+        : b.itemId === "gravel" && b.locationId === "sitex"
+          ? { ...b, onHand: 10 }
+          : b
+    ),
+    movements,
+    counts,
+    reports,
+    today: TODAY,
+    now: NOW,
+  });
+  assert.ok(buildFacts(coincidental).includes("10 tonnes"));
+  assert.equal(turnMatchesSnapshot(first, coincidental), false);
+  // A fresh reply validated against the live snapshot passes with its key.
+  const freshReply = "Cement at Site X is down to 12 bags, below the reorder level of 15.";
+  const fresh = groundModelTurn(freshReply, q, changed);
+  assert.equal(fresh.source, "model");
+  assert.equal(turnMatchesSnapshot(fresh, changed), true);
+  assert.equal(turnMatchesSnapshot(fresh, snap), false);
+
+  // Rules turns need no key: they recompute from the live snapshot.
+  assert.equal(turnMatchesSnapshot({ source: "rules" }, changed), true);
 });
 
 /* ---- model chat adapter -------------------------------------------------- */
@@ -401,7 +482,8 @@ test("G32 static guardrails — pure modules stay pure, sheet uses the new helpe
   const sheet = read("assistant/AssistantSheet.tsx");
   assert.match(sheet, /from "\.\/answer"/);
   assert.match(sheet, /from "\.\/conversation"/);
-  assert.match(sheet, /finaliseAnswer\(/);
+  assert.match(sheet, /groundModelTurn\(/);
+  assert.match(sheet, /turnMatchesSnapshot\(/);
   assert.match(sheet, /buildFacts\(/);
   assert.match(sheet, /recentTurns\(/);
   assert.equal((sheet.match(/recordMovement\(/g) ?? []).length, 1);

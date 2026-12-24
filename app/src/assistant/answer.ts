@@ -63,6 +63,10 @@ export function isGrounded(answer: string, facts: string): boolean {
 const REFUSAL =
   /\b(i don'?t know|i do not know|cannot answer|can'?t answer|unable to answer|not sure|no information|i don'?t have|i do not have|as an ai|language model)\b/i;
 
+/** Spelled-out quantities bypass the numeric guard, so they are rejected. */
+const NUMBER_WORD =
+  /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b/i;
+
 export interface FinalAnswer {
   answer: AskAnswer;
   /** True when the model reply was accepted; false means rules fallback. */
@@ -83,6 +87,7 @@ export function finaliseAnswer(
     text.length > 0 &&
     text.length <= MAX_ANSWER_CHARS &&
     !REFUSAL.test(text) &&
+    !NUMBER_WORD.test(text) &&
     isGrounded(text, facts);
   if (!ok) return { answer: rule, usedModel: false };
   return {
@@ -93,4 +98,37 @@ export function finaliseAnswer(
     },
     usedModel: true,
   };
+}
+
+/** A conversation turn whose answer was validated against a specific facts
+    block. Model turns carry that block so a later render can tell whether
+    the live snapshot still matches what the model was checked against. */
+export interface GroundedTurn {
+  answer: AskAnswer;
+  source: "model" | "rules";
+  factsKey?: string;
+}
+
+/** Validate a model reply against the live snapshot; falls back to the exact
+    rules answer from that same snapshot. */
+export function groundModelTurn(
+  modelText: string,
+  question: string,
+  snapshot: DashboardSnapshot
+): GroundedTurn {
+  const facts = buildFacts(snapshot);
+  const fin = finaliseAnswer(modelText, question, snapshot, facts);
+  return fin.usedModel
+    ? { answer: fin.answer, source: "model", factsKey: facts }
+    : { answer: fin.answer, source: "rules" };
+}
+
+/** True when a model turn was checked against the same live facts; rules
+    turns are always recomputed from the live snapshot and need no key. */
+export function turnMatchesSnapshot(
+  turn: { source: "model" | "rules"; factsKey?: string },
+  snapshot: DashboardSnapshot
+): boolean {
+  if (turn.source !== "model") return true;
+  return turn.factsKey !== undefined && turn.factsKey === buildFacts(snapshot);
 }

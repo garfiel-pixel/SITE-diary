@@ -219,7 +219,8 @@ test.describe("G32 — grounded conversation", () => {
     }
     expect(sheet).toMatch(/from "\.\/answer"/);
     expect(sheet).toMatch(/from "\.\/conversation"/);
-    expect(sheet).toMatch(/finaliseAnswer\(/);
+    expect(sheet).toMatch(/groundModelTurn\(/);
+    expect(sheet).toMatch(/turnMatchesSnapshot\(/);
     expect(sheet).toMatch(/recentTurns\(/);
     expect(sheet).toMatch(/data-testid="assistant-conversation"/);
     expect(sheet).toMatch(/data-testid="assistant-ask-clear"/);

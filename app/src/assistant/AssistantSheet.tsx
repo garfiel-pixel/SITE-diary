@@ -30,7 +30,7 @@ import {
   type AskAnswer,
   type AssistantActionId,
 } from "./router";
-import { buildFacts, finaliseAnswer } from "./answer";
+import { buildFacts, groundModelTurn, turnMatchesSnapshot } from "./answer";
 import { recentTurns, toMessages } from "./conversation";
 import { DRAFT_LABEL, MAX_INPUT_CHARS, fallbackMessage, modelEnabled } from "./guard";
 import type { ModelAvailability } from "./types";
@@ -69,6 +69,8 @@ interface ConversationTurn {
   question: string;
   answer: AskAnswer;
   source: "rules" | "model";
+  /** Facts block a model answer was validated against (live-snapshot check). */
+  factsKey?: string;
 }
 
 const FIELD = {
@@ -212,13 +214,18 @@ export const AssistantSheet = memo(function AssistantSheet({
   // Recomputed from the live snapshot so an open answer updates when stock
   // or diaries change underneath it.
   const answer = answerId && snap ? runAssistantAction(answerId, snap) : null;
-  // Rules-sourced turns follow the live snapshot; model turns keep the
-  // grounded text they were validated with.
+  // Rules-sourced turns and model turns whose facts no longer match the live
+  // snapshot recompute from the live snapshot, so an open answer never shows
+  // numbers that have changed underneath it.
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
   const shownTurns = useMemo(
     () =>
       snap
         ? turns.map((t) =>
-            t.source === "rules" ? { ...t, answer: askAssistant(t.question, snap) } : t
+            t.source === "model" && turnMatchesSnapshot(t, snap)
+              ? t
+              : { ...t, answer: askAssistant(t.question, snap), source: "rules" as const, factsKey: undefined }
           )
         : turns,
     [turns, snap]
@@ -235,12 +242,13 @@ export const AssistantSheet = memo(function AssistantSheet({
   };
 
   const askNow = (text: string) => {
-    if (asking || !snap) return;
+    const startSnap = snapRef.current;
+    if (asking || !startSnap) return;
     const q = capInput(text);
     setAskInput(q);
     setAnswerId(null);
     setAskNotice("");
-    const rule = askAssistant(q, snap);
+    const rule = askAssistant(q, startSnap);
     const mod = modelRef.current;
     const useModel =
       modelState === "available" && !!mod && q.trim().length > 0 && rule.intent !== "help";
@@ -249,10 +257,10 @@ export const AssistantSheet = memo(function AssistantSheet({
       setTurns((prev) => [...prev, { id, question: q, answer: rule, source: "rules" }]);
       return;
     }
-    const facts = buildFacts(snap);
+    const facts = buildFacts(startSnap);
     const history = toMessages(
       recentTurns(
-        turns.map((t) => ({ question: t.question, answer: t.answer.text }))
+        shownTurns.map((t) => ({ question: t.question, answer: t.answer.text }))
       )
     );
     setAsking(true);
@@ -262,12 +270,12 @@ export const AssistantSheet = memo(function AssistantSheet({
       try {
         const raw = await mod.chat(q, facts, history, { signal: ctrl.signal });
         if (ctrl.signal.aborted) return;
-        const fin = finaliseAnswer(raw, q, snap, facts);
-        setTurns((prev) => [
-          ...prev,
-          { id, question: q, answer: fin.answer, source: fin.usedModel ? "model" : "rules" },
-        ]);
-        if (!fin.usedModel) {
+        // Validate against the snapshot as it is now, not when the question
+        // was asked: facts may have changed while the model was thinking.
+        const live = snapRef.current ?? startSnap;
+        const grounded = groundModelTurn(raw, q, live);
+        setTurns((prev) => [...prev, { id, question: q, ...grounded }]);
+        if (grounded.source !== "model") {
           setAskNotice(
             raw.trim()
               ? "The model’s answer did not match the numbers on this phone — showing the live rules answer instead."
@@ -280,7 +288,11 @@ export const AssistantSheet = memo(function AssistantSheet({
           err && typeof err === "object" && "code" in err
             ? String((err as { code: unknown }).code)
             : "failed";
-        setTurns((prev) => [...prev, { id, question: q, answer: rule, source: "rules" }]);
+        const live = snapRef.current ?? startSnap;
+        setTurns((prev) => [
+          ...prev,
+          { id, question: q, answer: askAssistant(q, live), source: "rules" },
+        ]);
         setAskNotice(
           code === "timeout"
             ? "The on-device model took too long — answered from the live numbers instead."
