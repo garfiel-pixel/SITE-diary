@@ -20,7 +20,7 @@
 - `worker/tests/api.test.ts`: owner/pm/auditor see `low:blocks:sitex`, `low:cement:sitex`, `variance:cnt-x:cement`; supervisor 403; auditor `siteId=sitey` 403; `varianceThreshold=2` hides the −2 line; garbage params → defaults.
 - Live smoke: `low,low,variance` for the seeded org.
 
-## Not implemented (deliberately, stated in the plan)
+## Follow-up (built later, same day)
 
-- `missing_diary` and `stuck_draft` rules: the cloud API has no diary/report table yet (P3–P5); they need the report ingest before they can link to a source row.
-- Manager exceptions UI in the app — now built as part of the “Sync & team” screen (gate G26, `docs/evidence/G26.md`).
+- `missing_diary` and `stuck_draft` rules were added with the report ingest in **G29** (`docs/evidence/G29.md`): `missing_diary` for an active site without a submitted diary in the last `missingDiaryDays` (default 7), `stuck_draft` for a draft older than `draftHours` (default 48); both are covered by `worker/tests/exceptions.test.ts` and the G29 API test.
+- Manager exceptions UI in the app was built as part of the “Sync & team” screen (gate G26, `docs/evidence/G26.md`), with the two diary rules listed alongside the original five.

@@ -919,13 +919,23 @@ test("GR2/GR3 API — every read is scoped by role × site; export is audited", 
   assert.equal(audMov.body.movements.length, 4);
   assert.equal(audMov.body.movements.every((m: any) => m.locationId === "sitex"), true);
 
+  // Both sites filed a diary today, so the diary rules stay quiet in this test.
+  const todayIso = new Date().toISOString().slice(0, 10);
+  for (const [rid, sid] of [["rep-x", "sitex"], ["rep-y", "sitey"]]) {
+    const sub = await call(env, "POST", "/api/reports", {
+      bearer: owner.bearer,
+      body: { id: rid, siteId: sid, date: todayIso, status: "submitted", payload: { siteId: sid } },
+    });
+    assert.equal(sub.status, 201, JSON.stringify(sub.body));
+  }
+
   // Exceptions: sitex has cement 28 ≤ reorder 35 (low), blocks 5 ≤ 10 (low), count variance −2.
   // sitey has cement 40 > reorder 10, so nothing there.
   const ownerEx = await call(env, "GET", "/api/manager/exceptions", { bearer: owner.bearer });
   assert.equal(ownerEx.status, 200);
   assert.deepEqual(ownerEx.body.exceptions.map((e: any) => e.id), ["low:blocks:sitex", "low:cement:sitex", "variance:cnt-x:cement"]);
   assert.equal(ownerEx.body.count, 3);
-  assert.deepEqual(ownerEx.body.rules, { varianceThreshold: 0, backdateDays: 7, unreceivedHours: 24 });
+  assert.deepEqual(ownerEx.body.rules, { varianceThreshold: 0, backdateDays: 7, unreceivedHours: 24, missingDiaryDays: 7, draftHours: 48 });
   const lowRow = ownerEx.body.exceptions[1];
   assert.equal(lowRow.rule, "low");
   assert.equal(lowRow.siteId, "sitex");
@@ -945,10 +955,10 @@ test("GR2/GR3 API — every read is scoped by role × site; export is audited", 
   // Threshold query params change the queue (|variance| > 2 hides the −2 line).
   const strictEx = await call(env, "GET", "/api/manager/exceptions?varianceThreshold=2", { bearer: pm.bearer });
   assert.deepEqual(strictEx.body.exceptions.map((e: any) => e.rule), ["low", "low"]);
-  assert.deepEqual(strictEx.body.rules, { varianceThreshold: 2, backdateDays: 7, unreceivedHours: 24 });
+  assert.deepEqual(strictEx.body.rules, { varianceThreshold: 2, backdateDays: 7, unreceivedHours: 24, missingDiaryDays: 7, draftHours: 48 });
   // Garbage thresholds fall back to defaults.
   const garbageEx = await call(env, "GET", "/api/manager/exceptions?varianceThreshold=-5&backdateDays=abc", { bearer: pm.bearer });
-  assert.deepEqual(garbageEx.body.rules, { varianceThreshold: 0, backdateDays: 7, unreceivedHours: 24 });
+  assert.deepEqual(garbageEx.body.rules, { varianceThreshold: 0, backdateDays: 7, unreceivedHours: 24, missingDiaryDays: 7, draftHours: 48 });
 
   // Export: CSV, scoped rows, audited.
   const exp = await call(env, "GET", "/api/manager/export", { bearer: aud.bearer });
@@ -1265,4 +1275,304 @@ test("GR2 API — RedemptionGate: one-time claim per invite and per-IP rate limi
   assert.equal((await limited.json()).error.code, "rate_limited");
   // Another IP is unaffected.
   assert.equal((await claim({ inviteId: "inv-other", ip: "8.8.8.8" })).status, 200);
+});
+
+test("GR2 API — owner admin lists: members and sites are owner-only", async () => {
+  const env = makeEnv();
+  const owner = await bootstrapOwner(env);
+
+  // Two sites and one scoped supervisor come from the normal flows.
+  const pushed = await call(env, "POST", "/api/sync/push", {
+    bearer: owner.bearer,
+    body: CATALOGUE,
+  });
+  assert.equal(pushed.status, 200, JSON.stringify(pushed.body));
+  const sup = await inviteUser(env, owner.bearer, "supervisor", {
+    siteIds: ["sitex"],
+    displayName: "Sam Supervisor",
+    emailHint: "sam@pavecon",
+  });
+
+  // Members: the owner + the supervisor, with scope, device count and last seen.
+  const mem = await call(env, "GET", "/api/admin/memberships", { bearer: owner.bearer });
+  assert.equal(mem.status, 200, JSON.stringify(mem.body));
+  assert.equal(mem.body.members.length, 2);
+  const json = JSON.stringify(mem.body);
+  assert.equal(json.includes("credential"), false);
+  assert.equal(json.includes("code_hash"), false);
+  const supRow = mem.body.members.find((m: any) => m.userId === sup.userId);
+  assert.equal(supRow.displayName, "Sam Supervisor");
+  assert.equal(supRow.emailHint, "sam@pavecon");
+  assert.equal(supRow.role, "supervisor");
+  assert.equal(supRow.allSites, false);
+  assert.deepEqual(supRow.siteIds, ["sitex"]);
+  assert.equal(supRow.status, "active");
+  assert.equal(supRow.devices, 1);
+  assert.ok(supRow.lastSeenAt > 0);
+  const ownerRow = mem.body.members.find((m: any) => m.userId === owner.userId);
+  assert.equal(ownerRow.role, "owner");
+  assert.equal(ownerRow.allSites, true);
+  assert.deepEqual(ownerRow.siteIds, []);
+  assert.equal(ownerRow.devices, 1);
+
+  // Sites: the locations synced for the org.
+  const sites = await call(env, "GET", "/api/admin/sites", { bearer: owner.bearer });
+  assert.equal(sites.status, 200, JSON.stringify(sites.body));
+  assert.deepEqual(
+    sites.body.sites.map((s: any) => [s.id, s.name, s.kind, s.active]),
+    [
+      ["sitex", "Site X", "site", true],
+      ["sitey", "Site Y", "site", true],
+    ]
+  );
+
+  // Every other role is refused both lists; no credential is 401.
+  const pm = await inviteUser(env, owner.bearer, "pm", { allSites: true, displayName: "Pat PM" });
+  const aud = await inviteUser(env, owner.bearer, "auditor", { siteIds: ["sitex"], displayName: "Ari Auditor" });
+  for (const who of [sup, pm, aud]) {
+    for (const path of ["/api/admin/memberships", "/api/admin/sites"]) {
+      const r = await call(env, "GET", path, { bearer: who.bearer });
+      assert.equal(r.status, 403, `${path} as ${who.user.role}`);
+      assert.equal(r.body.error.code, "forbidden_action");
+    }
+  }
+  assert.equal((await call(env, "GET", "/api/admin/memberships")).status, 401);
+  assert.equal((await call(env, "GET", "/api/admin/sites")).status, 401);
+
+  // Revoking a membership shows in the list and clears its active devices.
+  const supMember = mem.body.members.find((m: any) => m.userId === sup.userId);
+  const revoked = await call(env, "POST", `/api/admin/memberships/${supMember.id}/revoke`, {
+    bearer: owner.bearer,
+  });
+  assert.equal(revoked.status, 200, JSON.stringify(revoked.body));
+  const after = await call(env, "GET", "/api/admin/memberships", { bearer: owner.bearer });
+  const supAfter = after.body.members.find((m: any) => m.userId === sup.userId);
+  assert.equal(supAfter.status, "revoked");
+  assert.ok(supAfter.revokedAt > 0);
+  assert.equal(supAfter.devices, 0);
+  // The revoked supervisor's next call is a 401.
+  assert.equal((await call(env, "GET", "/api/me", { bearer: sup.bearer })).status, 401);
+});
+
+test("G29 API — report ingest: scoped submit, revisions, photos, pull merge and diary exceptions", async () => {
+  const env = makeEnv();
+  const owner = await bootstrapOwner(env);
+  const pushed = await call(env, "POST", "/api/sync/push", { bearer: owner.bearer, body: CATALOGUE });
+  assert.equal(pushed.status, 200, JSON.stringify(pushed.body));
+  const sup = await inviteUser(env, owner.bearer, "supervisor", { siteIds: ["sitex"], displayName: "Sam Supervisor" });
+  const pm = await inviteUser(env, owner.bearer, "pm", { allSites: true, displayName: "Pat PM" });
+  const aud = await inviteUser(env, owner.bearer, "auditor", { siteIds: ["sitex"], displayName: "Ari Auditor" });
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const photoBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
+  const photoB64 = Buffer.from(photoBytes).toString("base64");
+  const payload = {
+    siteId: "sitex",
+    site: "Site X",
+    wip: "Slab poured",
+    workforce: { a: [{ hours: 8 }], b: [] },
+    materials: [],
+    photos: [{ id: "ph-1" }],
+  };
+  const body = {
+    id: "rep-1",
+    siteId: "sitex",
+    date: todayIso,
+    shift: "day",
+    project: "Riverside",
+    site: "Site X",
+    status: "submitted",
+    recordedBy: "Sam",
+    recordedAt: 1000,
+    updatedAt: 2000,
+    payload,
+    photos: [
+      { id: "ph-1", mime: "image/jpeg", dataBase64: photoB64, width: 640, height: 480, description: "Slab", takenAt: 1500 },
+    ],
+  };
+
+  // Supervisor files a diary for their own site; the photo bytes are never echoed back.
+  const sub = await call(env, "POST", "/api/reports", { bearer: sup.bearer, body });
+  assert.equal(sub.status, 201, JSON.stringify(sub.body));
+  assert.equal(sub.body.report.id, "rep-1");
+  assert.equal(sub.body.report.revision, 1);
+  assert.equal(sub.body.report.photoCount, 1);
+  assert.equal(sub.body.report.status, "submitted");
+  assert.equal(sub.body.report.submittedBy, sup.userId);
+  assert.equal(sub.body.report.payload.wip, "Slab poured");
+  assert.match(sub.body.report.payloadHash, /^[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(sub.body).includes(photoB64), false);
+  assert.equal(JSON.stringify(sub.body).includes("dataBase64"), false);
+
+  // The same submission again is a duplicate (no revision bump); a changed payload bumps it.
+  const dup = await call(env, "POST", "/api/reports", { bearer: sup.bearer, body });
+  assert.equal(dup.status, 200);
+  assert.equal(dup.body.duplicate, true);
+  assert.equal(dup.body.report.revision, 1);
+  const rev2 = await call(env, "POST", "/api/reports", {
+    bearer: sup.bearer,
+    body: { ...body, payload: { ...payload, wip: "Slab cured" }, updatedAt: 3000 },
+  });
+  assert.equal(rev2.status, 201);
+  assert.equal(rev2.body.report.revision, 2);
+  assert.equal(rev2.body.report.payload.wip, "Slab cured");
+  assert.equal(env.DB.raw("SELECT COUNT(*) AS n FROM reports WHERE id = 'rep-1'")[0]!.n, 1);
+  assert.equal(env.DB.raw("SELECT COUNT(*) AS n FROM report_photos WHERE report_id = 'rep-1'")[0]!.n, 1);
+  const auditRows = env.DB.raw("SELECT action, entity_id, site_id FROM audit_log WHERE action = 'report.submit' ORDER BY created_at");
+  assert.equal(auditRows.length, 2);
+  assert.equal(auditRows[0]!.entity_id, "rep-1");
+  assert.equal(auditRows[0]!.site_id, "sitex");
+
+  // Role + scope + validation checks.
+  const crossSite = await call(env, "POST", "/api/reports", {
+    bearer: sup.bearer,
+    body: { ...body, id: "rep-y", siteId: "sitey" },
+  });
+  assert.equal(crossSite.status, 403);
+  assert.equal(crossSite.body.error.code, "forbidden_site");
+  for (const who of [pm, aud]) {
+    const r = await call(env, "POST", "/api/reports", { bearer: who.bearer, body: { ...body, id: "rep-pm" } });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error.code, "forbidden_action");
+  }
+  assert.equal((await call(env, "POST", "/api/reports", { body })).status, 401);
+  assert.equal(
+    (await call(env, "POST", "/api/reports", { cookie: owner.cookie, headers: { origin: "https://evil.test" }, body }))
+      .body.error.code,
+    "bad_origin"
+  );
+  const badCases: [Record<string, unknown>, string][] = [
+    [{ ...body, id: "" }, "invalid_shape"],
+    [{ ...body, id: "rep-nosite", siteId: "" }, "site_required"],
+    [{ ...body, id: "rep-bad-site", siteId: "nope" }, "unknown_site"],
+    [{ ...body, id: "rep-bad-date", date: "23-12-2026" }, "invalid_date"],
+    [{ ...body, id: "rep-bad-payload", payload: "text" }, "invalid_shape"],
+    [{ ...body, id: "rep-bad-photo", photos: [{ id: "p", mime: "image/gif", dataBase64: photoB64 }] }, "invalid_photo"],
+    [{ ...body, id: "rep-bad-b64", photos: [{ id: "p", mime: "image/jpeg", dataBase64: "not base64!" }] }, "invalid_photo"],
+    [{ ...body, id: "rep-nophoto-id", photos: [{ mime: "image/jpeg", dataBase64: photoB64 }] }, "invalid_photo"],
+    [{ ...body, id: "rep-1", siteId: "sitey" }, "site_mismatch"],
+  ];
+  for (const [badBody, code] of badCases) {
+    const r = await call(env, "POST", "/api/reports", { bearer: owner.bearer, body: badBody });
+    assert.equal(r.body.error.code, code, JSON.stringify(badBody));
+  }
+  // A payload over the cap is refused.
+  const huge = await call(env, "POST", "/api/reports", {
+    bearer: owner.bearer,
+    body: { ...body, id: "rep-huge", payload: { blob: "x".repeat(600_001) } },
+  });
+  assert.equal(huge.status, 413);
+  assert.equal(huge.body.error.code, "payload_too_large");
+  assert.equal(env.DB.raw("SELECT COUNT(*) AS n FROM reports WHERE id = 'rep-huge'")[0]!.n, 0);
+
+  // A draft diary for sitex, last touched 60 h ago, and an older sitey diary (3 days ago).
+  const draft = await call(env, "POST", "/api/reports", {
+    bearer: sup.bearer,
+    body: {
+      id: "rep-draft",
+      siteId: "sitex",
+      date: todayIso,
+      status: "draft",
+      updatedAt: Date.now() - 60 * 60 * 60 * 1000,
+      payload: { wip: "Draft" },
+    },
+  });
+  assert.equal(draft.status, 201, JSON.stringify(draft.body));
+  assert.equal(draft.body.report.status, "draft");
+  const oldY = await call(env, "POST", "/api/reports", {
+    bearer: owner.bearer,
+    body: {
+      id: "rep-y-old",
+      siteId: "sitey",
+      date: threeDaysAgo,
+      payload: { siteId: "sitey" },
+      photos: [{ id: "ph-y", mime: "image/png", dataBase64: photoB64 }],
+    },
+  });
+  assert.equal(oldY.status, 201, JSON.stringify(oldY.body));
+
+  // Lists are scoped by role; siteId outside scope is refused; since filters by received_at.
+  const supList = await call(env, "GET", "/api/reports", { bearer: sup.bearer });
+  assert.equal(supList.status, 200);
+  assert.deepEqual(supList.body.reports.map((r: any) => r.id).sort(), ["rep-1", "rep-draft"]);
+  const audList = await call(env, "GET", "/api/reports", { bearer: aud.bearer });
+  assert.deepEqual(audList.body.reports.map((r: any) => r.id).sort(), ["rep-1", "rep-draft"]);
+  const pmList = await call(env, "GET", "/api/reports", { bearer: pm.bearer });
+  assert.deepEqual(pmList.body.reports.map((r: any) => r.id).sort(), ["rep-1", "rep-draft", "rep-y-old"]);
+  assert.equal((await call(env, "GET", "/api/reports?siteId=sitey", { bearer: aud.bearer })).status, 403);
+  assert.equal((await call(env, "GET", "/api/reports?siteId=sitey", { bearer: aud.bearer })).body.error.code, "forbidden_site");
+  const afterAll = await call(env, "GET", `/api/reports?since=${pmList.body.serverTime + 1}`, { bearer: pm.bearer });
+  assert.deepEqual(afterAll.body.reports, []);
+  assert.equal((await call(env, "GET", "/api/reports")).status, 401);
+
+  // One report with its photo metadata; the photo endpoint streams the stored bytes.
+  const one = await call(env, "GET", "/api/reports/rep-1", { bearer: aud.bearer });
+  assert.equal(one.status, 200);
+  assert.equal(one.body.report.revision, 2);
+  assert.equal(one.body.report.photoCount, 1);
+  assert.deepEqual(one.body.photos.map((p: any) => [p.id, p.mime, p.bytes, p.description, p.width, p.height]), [
+    ["ph-1", "image/jpeg", photoBytes.length, "Slab", 640, 480],
+  ]);
+  assert.equal(JSON.stringify(one.body).includes("dataBase64"), false);
+  assert.equal("data" in one.body.photos[0], false);
+  assert.equal((await call(env, "GET", "/api/reports/nope", { bearer: aud.bearer })).status, 404);
+  assert.equal((await call(env, "GET", "/api/reports/rep-y-old", { bearer: aud.bearer })).status, 403);
+
+  const photoRes = await worker.fetch(
+    new Request(BASE + "/api/reports/rep-1/photos/ph-1", { headers: { authorization: `Bearer ${aud.bearer}` } }),
+    env
+  );
+  assert.equal(photoRes.status, 200);
+  assert.equal(photoRes.headers.get("content-type"), "image/jpeg");
+  assert.equal(photoRes.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(new Uint8Array(await photoRes.arrayBuffer()), photoBytes);
+  assert.equal((await call(env, "GET", "/api/reports/rep-1/photos/nope", { bearer: aud.bearer })).status, 404);
+  assert.equal((await call(env, "GET", "/api/reports/rep-y-old/photos/ph-y", { bearer: aud.bearer })).status, 403);
+  assert.equal((await call(env, "GET", "/api/reports/rep-1/photos/ph-1")).status, 401);
+
+  // Pull carries reports (payload + photoCount, no photo bytes), scoped like the ledger.
+  const audPull = await call(env, "GET", "/api/sync/pull?since=0", { bearer: aud.bearer });
+  assert.deepEqual(audPull.body.reports.map((r: any) => r.id).sort(), ["rep-1", "rep-draft"]);
+  const pulled1 = audPull.body.reports.find((r: any) => r.id === "rep-1");
+  assert.equal(pulled1.payload.wip, "Slab cured");
+  assert.equal(pulled1.photoCount, 1);
+  assert.equal(JSON.stringify(audPull.body).includes(photoB64), false);
+  const pmPull = await call(env, "GET", "/api/sync/pull?since=0", { bearer: pm.bearer });
+  assert.equal(pmPull.body.reports.some((r: any) => r.id === "rep-y-old"), true);
+
+  // Diary rules: sitex's draft is stuck (60 h > 48 h); sitey's last diary is 3 days old (inside 7 days).
+  const ownerEx = await call(env, "GET", "/api/manager/exceptions", { bearer: owner.bearer });
+  assert.deepEqual(ownerEx.body.exceptions.map((e: any) => e.id), ["out:cement:sitex", "stuck_draft:rep-draft"]);
+  const stuckRow = ownerEx.body.exceptions[1];
+  assert.equal(stuckRow.rule, "stuck_draft");
+  assert.equal(stuckRow.siteId, "sitex");
+  assert.equal(stuckRow.entityType, "report");
+  assert.equal(stuckRow.href, `#/date/${todayIso}`);
+  assert.match(stuckRow.message, /^Draft diary for Site X on \d{4}-\d{2}-\d{2} has not been submitted for 6[01] h\.$/);
+  assert.deepEqual(ownerEx.body.rules, {
+    varianceThreshold: 0,
+    backdateDays: 7,
+    unreceivedHours: 24,
+    missingDiaryDays: 7,
+    draftHours: 48,
+  });
+  // Stricter params bring the missing diary back and silence the draft.
+  const strictEx = await call(env, "GET", "/api/manager/exceptions?missingDiaryDays=2&draftHours=100", { bearer: owner.bearer });
+  assert.deepEqual(strictEx.body.exceptions.map((e: any) => e.id), ["out:cement:sitex", "missing_diary:sitey"]);
+  const missRow = strictEx.body.exceptions[1];
+  assert.equal(missRow.entityType, "site");
+  assert.equal(missRow.href, "#/report");
+  assert.match(missRow.message, /^Site Y — no diary submitted in the last 2 days \(last: \d{4}-\d{2}-\d{2}\)\.$/);
+  assert.deepEqual(strictEx.body.rules, {
+    varianceThreshold: 0,
+    backdateDays: 7,
+    unreceivedHours: 24,
+    missingDiaryDays: 2,
+    draftHours: 100,
+  });
+  // Scoped auditor (sitex only) never sees sitey's missing diary; supervisor cannot read the queue at all.
+  const audEx = await call(env, "GET", "/api/manager/exceptions?missingDiaryDays=2", { bearer: aud.bearer });
+  assert.deepEqual(audEx.body.exceptions.map((e: any) => e.id), ["out:cement:sitex", "stuck_draft:rep-draft"]);
+  assert.equal((await call(env, "GET", "/api/manager/exceptions", { bearer: sup.bearer })).status, 403);
 });

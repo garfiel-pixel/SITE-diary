@@ -45,6 +45,48 @@ export type DraftResult =
 
 const MAX_QTY = 1_000_000;
 
+/** Common ways people and models write a unit, mapped to the catalogue
+    spelling. Only spelling variants of the same unit are accepted — a
+    different unit (tonnes for a bags item) is still a mismatch. */
+const UNIT_ALIAS: Record<string, string> = {
+  bag: "bags",
+  bags: "bags",
+  tonne: "tonnes",
+  tonnes: "tonnes",
+  ton: "tonnes",
+  tons: "tonnes",
+  load: "loads",
+  loads: "loads",
+  pc: "pcs",
+  pcs: "pcs",
+  piece: "pcs",
+  pieces: "pcs",
+  length: "lengths",
+  lengths: "lengths",
+  "m3": "m\u00b3",
+  "m\u00b3": "m\u00b3",
+  gal: "gal",
+  gallon: "gal",
+  gallons: "gal",
+  roll: "rolls",
+  rolls: "rolls",
+  kg: "kg",
+  kgs: "kg",
+  kilo: "kg",
+  kilos: "kg",
+};
+
+/** Catalogue spelling for a unit token, or "" when it is not a known unit. */
+export function normaliseUnit(unit: string): string {
+  const key = unit.trim().toLowerCase();
+  return UNIT_ALIAS[key] ?? "";
+}
+
+/** Unit key for comparison: catalogue spelling, else the trimmed lowercase text. */
+function unitKey(unit: string): string {
+  return normaliseUnit(unit) || unit.trim().toLowerCase();
+}
+
 function roundQty(n: number): number {
   return Math.round((n + Number.EPSILON) * 1000) / 1000;
 }
@@ -105,8 +147,8 @@ export function validateMovementDraft(
   );
   if (!location) return { ok: false, reason: "unknown_location" };
 
-  const unit = typeof raw.unit === "string" ? raw.unit.trim().toLowerCase() : "";
-  if (unit && unit !== item.unit.trim().toLowerCase()) {
+  const unit = typeof raw.unit === "string" ? unitKey(raw.unit) : "";
+  if (typeof raw.unit === "string" && raw.unit.trim() && unit !== unitKey(item.unit)) {
     return { ok: false, reason: "unit_mismatch" };
   }
 

@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 import { CONFIG, assistantEnabled } from "../src/config.ts";
 import { buildDashboard, describeVariance } from "../src/register/selectors.ts";
 import {
+  ASK_EXAMPLES,
   ASSISTANT_NOTE,
   L0_ACTIONS,
+  askAssistant,
   runAssistantAction,
   type AssistantActionId,
 } from "../src/assistant/router.ts";
@@ -287,4 +289,115 @@ test("G23 rules build — the model API lives only in the lazy adapter (A2)", ()
   const router = fs.readFileSync(path.join(srcDir, "assistant", "router.ts"), "utf8");
   assert.doesNotMatch(sheet, /fetch\(|XMLHttpRequest|WebSocket|\.put\(|\.add\(|\.delete\(|\.update\(/);
   assert.doesNotMatch(router, /fetch\(|XMLHttpRequest|WebSocket|Date\.now|Math\.random/);
+});
+
+test("G30 ask — typed questions route to exact selector text and never guess", () => {
+  const snap = snapshot();
+  const ask = (q: string, s = snap) => askAssistant(q, s);
+  const stockSiteX = [
+    "Cement · Site X — 10 bags left, below reorder level 15. Order about 30 bags.",
+    "Gravel · Site X — count on 21 Dec found 2 tonnes short (wastage).",
+  ].join("\n");
+  const stockCement = [
+    "Cement · Store — out of stock. Order about 40 bags now.",
+    "Cement · Site X — 10 bags left, below reorder level 15. Order about 30 bags.",
+  ].join("\n");
+
+  assert.deepEqual(ASK_EXAMPLES, [
+    "What is low at Site X?",
+    "What should I order?",
+    "What did we do today?",
+    "Explain variance",
+  ]);
+  for (const ex of ASK_EXAMPLES) {
+    assert.equal(ask(ex).intent === "unclear", false, `example should answer: ${ex}`);
+  }
+
+  // Empty and unclear questions point at the examples instead of guessing.
+  for (const q of ["", "   ", "How is the weather?", "Tell me a joke"]) {
+    const a = ask(q);
+    assert.equal(a.intent, "unclear", q);
+    assert.match(a.text, /What is low at Site X\? · What should I order\?/);
+  }
+
+  // Help lists what the assistant can answer.
+  for (const q of ["help", "What can you do?", "How do I ask?"]) {
+    const a = ask(q);
+    assert.equal(a.intent, "help", q);
+    assert.match(a.text, /no network, no guesses/);
+    assert.ok(a.text.includes(ASK_EXAMPLES[0]!), q);
+  }
+
+  // Order: whole list, or one location's group when a location is named.
+  assert.deepEqual(ask("What should I order?"), {
+    intent: "order",
+    title: "What to order?",
+    text: snap.orderList.text,
+  });
+  assert.equal(ask("What should I order for Site X?").text, "Site X\n• Cement × 30 bags (10 on hand, reorder at 15)");
+  assert.equal(ask("What do I need to buy for Store?").text, "Store\n• Cement × 40 bags (out of stock)");
+  assert.equal(ask("What should I order for Yard?").text, snap.orderList.text);
+  const stockedStore = snapshot({
+    balances: balances.map((b) =>
+      b.itemId === "cement" && b.locationId === "store" ? { ...b, onHand: 40 } : b
+    ),
+  });
+  assert.equal(ask("What should I order for Store?", stockedStore).text, "Nothing to order at Store.");
+
+  // Variance is the shared describeVariance sentence, word for word.
+  assert.deepEqual(ask("Explain variance"), {
+    intent: "variance",
+    title: "Explain variance",
+    text: describeVariance(snap.variance30, snap.lastCount).sentence,
+  });
+  assert.equal(
+    ask("What is the variance?").text,
+    "Count variance over the last 30 days: −4 bags — 2 posted counts · wastage. Last count: Site X · 21 Dec · 1 variance."
+  );
+
+  // Diaries today, with the same sentence and meta the Overview uses.
+  assert.deepEqual(ask("What did we do today?"), {
+    intent: "diaries",
+    title: "Diaries today",
+    text: "2 diaries today · 1 draft still on this phone. Site X · day shift, Site Y · night shift.",
+  });
+  assert.equal(ask("Any drafts?").intent, "diaries");
+
+  // Briefing is the dashboard briefing, character for character.
+  for (const q of ["Give me a briefing", "What is happening?", "overview"]) {
+    assert.deepEqual(ask(q), {
+      intent: "briefing",
+      title: "Today’s briefing",
+      text: snap.briefing,
+    });
+  }
+
+  // Stock: by location (case and punctuation free), by item, or both.
+  for (const q of ["What is low at Site X?", "whats low at site x", "Site X stock", "status at Site X?"]) {
+    assert.deepEqual(ask(q), { intent: "stock", title: "Stock — Site X", text: stockSiteX }, q);
+  }
+  for (const q of ["How much cement is left?", "status of cement"]) {
+    assert.deepEqual(ask(q), { intent: "stock", title: "Stock — Cement", text: stockCement }, q);
+  }
+  assert.deepEqual(ask("How much cement is left at Site X?"), {
+    intent: "stock",
+    title: "Stock — Cement at Site X",
+    text: "Cement · Site X — 10 bags left, below reorder level 15. Order about 30 bags.",
+  });
+  // Plural and singular item names both match.
+  assert.equal(ask("How many bags of cement at Site X?").text, "Cement · Site X — 10 bags left, below reorder level 15. Order about 30 bags.");
+  // No register yet: a stock question points at the register, no numbers invented.
+  const blank = snapshot({ items: [], locations: [], levels: [], balances: [], movements: [], counts: [], reports: [] });
+  assert.equal(
+    ask("stock", blank).text,
+    "No stock levels are set up yet. Add an item in the register first."
+  );
+  assert.equal(ask("Gravel at Store", snap).text, "No low or out stock line for Gravel at Store right now.");
+
+  // The answer follows the live snapshot: nothing is cached or rewritten.
+  const quiet = snapshot({ counts: [], reports: [] });
+  assert.equal(ask("Explain variance", quiet).text, "No count variance posted in the last 30 days.");
+  assert.equal(ask("What did we do today?", quiet).text, "No diaries today. Start a new report to log today's work.");
+  assert.equal(ask("What should I order?", quiet).text, quiet.orderList.text);
+  assert.equal(ask("Give me a briefing", quiet).text, quiet.briefing);
 });

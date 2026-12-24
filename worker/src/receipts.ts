@@ -63,6 +63,12 @@ export async function sha256Hex(text: string): Promise<string> {
   return toHex(digest);
 }
 
+export async function sha256BytesHex(bytes: Uint8Array): Promise<string> {
+  const data = new Uint8Array(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return toHex(digest);
+}
+
 export async function hmacHex(key: string, text: string): Promise<string> {
   const enc = new TextEncoder();
   const cryptoKey = await crypto.subtle.importKey(

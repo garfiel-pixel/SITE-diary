@@ -38,6 +38,7 @@ import {
 } from "./http.ts";
 import {
   can,
+  canSeeSite,
   checkAction,
   checkSite,
   isRole,
@@ -48,6 +49,7 @@ import {
 } from "./policy.ts";
 import {
   buildReceipt,
+  sha256BytesHex,
   sha256Hex,
   timingSafeEqual,
   verifyReceipt,
@@ -1137,10 +1139,19 @@ async function handlePull(req: Request, env: Env, auth: Auth): Promise<Response>
     arr.push(l);
     linesByCount.set(l.count_id, arr);
   }
+  const reports = await all<ReportDbRow>(
+    env,
+    `${REPORT_SELECT} WHERE r.org_id = ? AND ${siteClause("r.site_id")} AND r.received_at > ?
+     ORDER BY r.received_at, r.id LIMIT 200`,
+    auth.orgId,
+    ...siteArgs(),
+    since
+  );
 
   return ok({
     serverTime: nowMs(),
     since,
+    reports: reports.map(reportFromDb),
     items: items.map((i) => ({
       id: i.id,
       name: i.name,
@@ -1673,6 +1684,8 @@ async function handleExceptions(req: Request, env: Env, auth: Auth): Promise<Res
   const varianceThreshold = numParam("varianceThreshold", 0);
   const backdateDays = numParam("backdateDays", 7);
   const unreceivedHours = numParam("unreceivedHours", 24);
+  const missingDiaryDays = numParam("missingDiaryDays", 7);
+  const draftHours = numParam("draftHours", 48);
 
   const items = await all<ItemRow>(env, `SELECT * FROM stock_items WHERE org_id = ?`, auth.orgId);
   const locations = await all<LocationRow>(env, `SELECT * FROM stock_locations WHERE org_id = ?`, auth.orgId);
@@ -1681,6 +1694,11 @@ async function handleExceptions(req: Request, env: Env, auth: Auth): Promise<Res
   const counts = await all<CountDbRow>(env, `SELECT * FROM stock_counts WHERE org_id = ?`, auth.orgId);
   const lines = await all<CountLineDbRow>(env, `SELECT * FROM stock_count_lines WHERE org_id = ?`, auth.orgId);
   const movements = await all<MovementDbRow>(env, `SELECT * FROM stock_movements WHERE org_id = ?`, auth.orgId);
+  const reports = await all<{ id: string; site_id: string; date: string; status: string; updated_at: number }>(
+    env,
+    `SELECT id, site_id, date, status, updated_at FROM reports WHERE org_id = ?`,
+    auth.orgId
+  );
   const linesByCount = new Map<string, CountLineDbRow[]>();
   for (const l of lines) {
     const arr = linesByCount.get(l.count_id) ?? [];
@@ -1691,7 +1709,7 @@ async function handleExceptions(req: Request, env: Env, auth: Auth): Promise<Res
   const siteScope = siteId ? [siteId] : allowed;
   const exceptions: ExceptionRow[] = buildExceptions({
     items: items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, active: !!i.active })),
-    locations: locations.map((l) => ({ id: l.id, name: l.name, active: !!l.active })),
+    locations: locations.map((l) => ({ id: l.id, name: l.name, active: !!l.active, kind: l.kind })),
     levels: levels.map((l) => ({
       id: l.id,
       itemId: l.item_id,
@@ -1734,9 +1752,22 @@ async function handleExceptions(req: Request, env: Env, auth: Auth): Promise<Res
     varianceThreshold,
     backdateDays,
     unreceivedHours,
+    reports: reports.map((r) => ({
+      id: r.id,
+      siteId: r.site_id,
+      date: r.date,
+      status: r.status === "draft" ? "draft" : "submitted",
+      updatedAt: r.updated_at,
+    })),
+    missingDiaryDays,
+    draftHours,
     allowedSites: siteScope,
   });
-  return ok({ exceptions, count: exceptions.length, rules: { varianceThreshold, backdateDays, unreceivedHours } });
+  return ok({
+    exceptions,
+    count: exceptions.length,
+    rules: { varianceThreshold, backdateDays, unreceivedHours, missingDiaryDays, draftHours },
+  });
 }
 
 async function handleExport(req: Request, env: Env, auth: Auth, now: number): Promise<Response> {
@@ -2039,6 +2070,457 @@ async function handleVerifyReceipt(req: Request, env: Env, auth: Auth, id: strin
   return ok({ verified: true, payloadHash: res.payloadHash, receiptId: rec.id });
 }
 
+/* ---- report ingest + photo storage (G29) -------------------------------- */
+
+const REPORT_PAYLOAD_MAX = 600_000;
+const PHOTO_MAX_BYTES = 1_500_000;
+const PHOTO_MAX_COUNT = 20;
+const PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+interface ReportDbRow {
+  org_id: string;
+  id: string;
+  site_id: string;
+  date: string;
+  shift: string;
+  project: string;
+  site: string;
+  status: string;
+  revision: number;
+  recorded_by: string;
+  recorded_at: number;
+  updated_at: number;
+  submitted_by: string;
+  received_at: number;
+  payload: string;
+  payload_hash: string;
+  photo_count?: number;
+}
+
+interface ReportPhotoDbRow {
+  id: string;
+  report_id: string;
+  site_id: string;
+  mime: string;
+  bytes: number;
+  sha256: string;
+  width: number;
+  height: number;
+  description: string;
+  taken_at: number;
+  uploaded_at: number;
+  data?: Uint8Array | ArrayBuffer | number[];
+}
+
+const REPORT_SELECT = `SELECT r.*, (SELECT COUNT(*) FROM report_photos p WHERE p.org_id = r.org_id AND p.report_id = r.id) AS photo_count FROM reports r`;
+
+function reportFromDb(r: ReportDbRow) {
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(r.payload);
+  } catch {
+    payload = null;
+  }
+  return {
+    id: r.id,
+    siteId: r.site_id,
+    date: r.date,
+    shift: r.shift,
+    project: r.project,
+    site: r.site,
+    status: r.status === "draft" ? ("draft" as const) : ("submitted" as const),
+    revision: r.revision,
+    recordedBy: r.recorded_by,
+    recordedAt: r.recorded_at,
+    updatedAt: r.updated_at,
+    submittedBy: r.submitted_by,
+    receivedAt: r.received_at,
+    payload,
+    payloadHash: r.payload_hash,
+    photoCount: Number(r.photo_count ?? 0),
+  };
+}
+
+function photoMetaFromDb(p: ReportPhotoDbRow) {
+  return {
+    id: p.id,
+    reportId: p.report_id,
+    siteId: p.site_id,
+    mime: p.mime,
+    bytes: p.bytes,
+    sha256: p.sha256,
+    width: p.width,
+    height: p.height,
+    description: p.description,
+    takenAt: p.taken_at,
+    uploadedAt: p.uploaded_at,
+  };
+}
+
+function decodeBase64(input: string): Uint8Array | null {
+  const raw = input.replace(/^data:[^;,]+;base64,/, "").replace(/\s+/g, "");
+  if (!raw || raw.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return null;
+  try {
+    const bin = atob(raw);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function handleSubmitReport(req: Request, env: Env, auth: Auth, now: number): Promise<Response> {
+  const denied = checkAction(auth.scope, "sync_push");
+  if (denied) return fail(403, denied, "Not allowed to submit diaries.");
+  if (!originAllowed(req, auth.kind === "device")) return fail(403, "bad_origin", "Cross-origin write refused.");
+  const body = await readJson<{
+    id?: unknown;
+    siteId?: unknown;
+    date?: unknown;
+    shift?: unknown;
+    project?: unknown;
+    site?: unknown;
+    status?: unknown;
+    recordedBy?: unknown;
+    recordedAt?: unknown;
+    updatedAt?: unknown;
+    payload?: unknown;
+    photos?: unknown;
+  }>(req);
+  if (!body || typeof body !== "object") return fail(400, "invalid_shape", "JSON body required.");
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  if (!id || id.length > 128) return fail(400, "invalid_shape", "A report id is required.");
+  const siteId = typeof body.siteId === "string" ? body.siteId.trim() : "";
+  if (!siteId) return fail(400, "site_required", "A report needs a siteId.");
+  const date = typeof body.date === "string" ? body.date.trim() : "";
+  if (!DATE_RE.test(date)) return fail(400, "invalid_date", "date must be YYYY-MM-DD.");
+  const bad = checkSite(auth.scope, "sync_push", siteId);
+  if (bad) return fail(403, bad, "That site is outside your scope.");
+  const siteRow = await one<LocationRow>(
+    env,
+    `SELECT * FROM stock_locations WHERE org_id = ? AND id = ?`,
+    auth.orgId,
+    siteId
+  );
+  if (!siteRow) return fail(400, "unknown_site", "That site does not exist in the register.");
+  const status = body.status === "draft" ? "draft" : "submitted";
+  const payload = body.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return fail(400, "invalid_shape", "payload must be an object.");
+  }
+  const payloadText = JSON.stringify(payload);
+  if (payloadText.length > REPORT_PAYLOAD_MAX) {
+    return fail(413, "payload_too_large", "Report payload is too large.");
+  }
+  const payloadHash = await sha256Hex(payloadText);
+
+  const rawPhotos = body.photos === undefined ? [] : body.photos;
+  if (!Array.isArray(rawPhotos)) return fail(400, "invalid_shape", "photos must be an array.");
+  if (rawPhotos.length > PHOTO_MAX_COUNT) {
+    return fail(413, "too_many_photos", `Send at most ${PHOTO_MAX_COUNT} photos.`);
+  }
+  const photos: {
+    id: string;
+    mime: string;
+    data: Uint8Array;
+    sha256: string;
+    width: number;
+    height: number;
+    description: string;
+    takenAt: number;
+  }[] = [];
+  for (const raw of rawPhotos) {
+    const p = raw as Record<string, unknown> | null;
+    if (!p || typeof p.id !== "string" || !p.id.trim()) {
+      return fail(400, "invalid_photo", "Every photo needs an id.");
+    }
+    const mime = typeof p.mime === "string" ? p.mime.toLowerCase() : "";
+    if (!PHOTO_MIME.has(mime)) return fail(400, "invalid_photo", "Photos must be JPEG, PNG or WebP.");
+    if (typeof p.dataBase64 !== "string") return fail(400, "invalid_photo", "Every photo needs dataBase64.");
+    const data = decodeBase64(p.dataBase64);
+    if (!data || data.length === 0) return fail(400, "invalid_photo", "Photo data is not valid base64.");
+    if (data.length > PHOTO_MAX_BYTES) return fail(413, "photo_too_large", "A photo is larger than 1.5 MB.");
+    photos.push({
+      id: p.id.trim(),
+      mime,
+      data,
+      sha256: await sha256BytesHex(data),
+      width: Number.isFinite(Number(p.width)) ? Math.max(0, Math.round(Number(p.width))) : 0,
+      height: Number.isFinite(Number(p.height)) ? Math.max(0, Math.round(Number(p.height))) : 0,
+      description: typeof p.description === "string" ? p.description.slice(0, 500) : "",
+      takenAt: Number.isFinite(Number(p.takenAt)) ? Math.max(0, Math.round(Number(p.takenAt))) : 0,
+    });
+  }
+  const photoSig = photos
+    .map((p) => `${p.id}:${p.sha256}`)
+    .sort()
+    .join("|");
+
+  const existing = await one<ReportDbRow>(
+    env,
+    `SELECT * FROM reports WHERE org_id = ? AND id = ?`,
+    auth.orgId,
+    id
+  );
+  if (existing && existing.site_id !== siteId) {
+    return fail(409, "site_mismatch", "That report id belongs to another site.");
+  }
+  if (existing) {
+    const existingPhotos = await all<{ id: string; sha256: string }>(
+      env,
+      `SELECT id, sha256 FROM report_photos WHERE org_id = ? AND report_id = ?`,
+      auth.orgId,
+      id
+    );
+    const existingSig = existingPhotos
+      .map((p) => `${p.id}:${p.sha256}`)
+      .sort()
+      .join("|");
+    if (existing.payload_hash === payloadHash && existing.status === status && existingSig === photoSig) {
+      const dup = await one<ReportDbRow>(env, `${REPORT_SELECT} WHERE r.org_id = ? AND r.id = ?`, auth.orgId, id);
+      return ok({ report: reportFromDb(dup ?? existing), duplicate: true });
+    }
+  }
+  const revision = existing ? existing.revision + 1 : 1;
+  const updatedAtRaw = Number(body.updatedAt);
+  const updatedAt = Number.isFinite(updatedAtRaw) && updatedAtRaw > 0 ? Math.round(updatedAtRaw) : now;
+  const recordedAtRaw = Number(body.recordedAt);
+  const recordedAt = Number.isFinite(recordedAtRaw) && recordedAtRaw > 0 ? Math.round(recordedAtRaw) : 0;
+  const shift = body.shift === "night" ? "night" : "day";
+  const project = typeof body.project === "string" ? body.project.trim().slice(0, 200) : "";
+  const siteName = typeof body.site === "string" ? body.site.trim().slice(0, 200) : "";
+  const recordedBy = typeof body.recordedBy === "string" ? body.recordedBy.trim().slice(0, 120) : "";
+
+  const statements: D1Statement[] = [
+    stmt(
+      env,
+      `INSERT INTO reports (org_id, id, site_id, date, shift, project, site, status, revision, recorded_by, recorded_at, updated_at, submitted_by, received_at, payload, payload_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(org_id, id) DO UPDATE SET
+         date = excluded.date, shift = excluded.shift, project = excluded.project, site = excluded.site,
+         status = excluded.status, revision = excluded.revision, recorded_by = excluded.recorded_by,
+         recorded_at = excluded.recorded_at, updated_at = excluded.updated_at, submitted_by = excluded.submitted_by,
+         received_at = excluded.received_at, payload = excluded.payload, payload_hash = excluded.payload_hash`,
+      auth.orgId,
+      id,
+      siteId,
+      date,
+      shift,
+      project,
+      siteName,
+      status,
+      revision,
+      recordedBy,
+      recordedAt,
+      updatedAt,
+      auth.userId,
+      now,
+      payloadText,
+      payloadHash
+    ),
+    ...photos.map((p) =>
+      stmt(
+        env,
+        `INSERT INTO report_photos (org_id, id, report_id, site_id, mime, bytes, sha256, width, height, description, taken_at, uploaded_at, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(org_id, id) DO UPDATE SET
+           description = excluded.description, taken_at = excluded.taken_at, width = excluded.width,
+           height = excluded.height, bytes = excluded.bytes, sha256 = excluded.sha256, mime = excluded.mime,
+           uploaded_at = excluded.uploaded_at, data = excluded.data
+         WHERE report_photos.report_id = excluded.report_id`,
+        auth.orgId,
+        p.id,
+        id,
+        siteId,
+        p.mime,
+        p.data.length,
+        p.sha256,
+        p.width,
+        p.height,
+        p.description,
+        p.takenAt,
+        now,
+        p.data
+      )
+    ),
+    auditStatement(
+      env,
+      {
+        orgId: auth.orgId,
+        actorUserId: auth.userId,
+        actorKind: auth.kind,
+        action: "report.submit",
+        entityType: "report",
+        entityId: id,
+        siteId,
+        requestId: rid(req),
+        detail: { date, status, revision, photoCount: photos.length, payloadHash },
+      },
+      now
+    ),
+  ];
+  await env.DB.batch(statements);
+  const saved = await one<ReportDbRow>(env, `${REPORT_SELECT} WHERE r.org_id = ? AND r.id = ?`, auth.orgId, id);
+  return json(201, { ok: true, report: reportFromDb(saved!) });
+}
+
+async function handleListReports(req: Request, env: Env, auth: Auth): Promise<Response> {
+  const denied = checkAction(auth.scope, "read");
+  if (denied) return fail(403, denied, "Not allowed to read diaries.");
+  const url = new URL(req.url);
+  const siteId = url.searchParams.get("siteId");
+  if (siteId) {
+    const bad = checkSite(auth.scope, "read", siteId);
+    if (bad) return fail(403, bad, "That site is outside your scope.");
+  }
+  const allowed = allowedSites(auth);
+  const since = Math.max(0, Number(url.searchParams.get("since") ?? 0) || 0);
+  const limitRaw = Number(url.searchParams.get("limit") ?? 100);
+  const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.floor(limitRaw))) : 100;
+  const clause = siteId
+    ? "r.site_id = ?"
+    : allowed === null
+      ? "1 = 1"
+      : allowed.length === 0
+        ? "0 = 1"
+        : `r.site_id IN (${allowed.map(() => "?").join(",")})`;
+  const scopeArgs: unknown[] = siteId ? [siteId] : allowed ?? [];
+  const rows = await all<ReportDbRow>(
+    env,
+    `${REPORT_SELECT} WHERE r.org_id = ? AND r.received_at > ? AND ${clause} ORDER BY r.received_at, r.id LIMIT ?`,
+    auth.orgId,
+    since,
+    ...scopeArgs,
+    limit
+  );
+  return ok({ serverTime: nowMs(), since, reports: rows.map(reportFromDb) });
+}
+
+async function handleGetReport(env: Env, auth: Auth, id: string): Promise<Response> {
+  const denied = checkAction(auth.scope, "read");
+  if (denied) return fail(403, denied, "Not allowed to read diaries.");
+  const row = await one<ReportDbRow>(env, `${REPORT_SELECT} WHERE r.org_id = ? AND r.id = ?`, auth.orgId, id);
+  if (!row) return fail(404, "not_found", "Report not found.");
+  if (!canSeeSite(auth.scope, row.site_id)) {
+    return fail(403, "forbidden_site", "That report is outside your scope.");
+  }
+  const photos = await all<ReportPhotoDbRow>(
+    env,
+    `SELECT id, report_id, site_id, mime, bytes, sha256, width, height, description, taken_at, uploaded_at
+     FROM report_photos WHERE org_id = ? AND report_id = ? ORDER BY uploaded_at, id`,
+    auth.orgId,
+    id
+  );
+  return ok({ report: reportFromDb(row), photos: photos.map(photoMetaFromDb) });
+}
+
+async function handleGetReportPhoto(env: Env, auth: Auth, reportId: string, photoId: string): Promise<Response> {
+  const denied = checkAction(auth.scope, "read");
+  if (denied) return fail(403, denied, "Not allowed to read diary photos.");
+  const photo = await one<ReportPhotoDbRow>(
+    env,
+    `SELECT id, report_id, site_id, mime, bytes, sha256, description, taken_at, uploaded_at, data
+     FROM report_photos WHERE org_id = ? AND report_id = ? AND id = ?`,
+    auth.orgId,
+    reportId,
+    photoId
+  );
+  if (!photo || photo.data === undefined) return fail(404, "not_found", "Photo not found.");
+  if (!canSeeSite(auth.scope, photo.site_id)) {
+    return fail(403, "forbidden_site", "That photo is outside your scope.");
+  }
+  const raw = photo.data;
+  const bytes =
+    raw instanceof Uint8Array
+      ? raw
+      : raw instanceof ArrayBuffer
+        ? new Uint8Array(raw)
+        : new Uint8Array(raw as number[]);
+  const buf = new ArrayBuffer(bytes.length);
+  new Uint8Array(buf).set(bytes);
+  return new Response(buf, {
+    status: 200,
+    headers: {
+      "content-type": photo.mime,
+      "content-length": String(photo.bytes),
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+async function handleListMemberships(env: Env, auth: Auth): Promise<Response> {
+  const denied = checkAction(auth.scope, "revoke");
+  if (denied) return fail(403, denied, "Only an owner can list members.");
+  const rows = await all<{
+    id: string;
+    user_id: string;
+    role: Role;
+    all_sites: number;
+    status: string;
+    created_at: number;
+    revoked_at: number | null;
+    display_name: string;
+    email_hint: string | null;
+    devices: number;
+    last_seen_at: number | null;
+  }>(
+    env,
+    `SELECT m.id, m.user_id, m.role, m.all_sites, m.status, m.created_at, m.revoked_at,
+            u.display_name, u.email_hint,
+            (SELECT COUNT(*) FROM devices d WHERE d.user_id = m.user_id AND d.org_id = m.org_id AND d.revoked_at IS NULL) AS devices,
+            (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = m.user_id AND s.org_id = m.org_id) AS last_seen_at
+     FROM memberships m
+     JOIN users u ON u.id = m.user_id AND u.org_id = m.org_id
+     WHERE m.org_id = ? ORDER BY m.created_at ASC, m.id ASC`,
+    auth.orgId
+  );
+  const siteRows = await all<{ membership_id: string; site_id: string }>(
+    env,
+    `SELECT ms.membership_id, ms.site_id FROM membership_sites ms
+     JOIN memberships m ON m.id = ms.membership_id
+     WHERE m.org_id = ? ORDER BY ms.site_id`,
+    auth.orgId
+  );
+  const sitesBy = new Map<string, string[]>();
+  for (const s of siteRows) {
+    const arr = sitesBy.get(s.membership_id) ?? [];
+    arr.push(s.site_id);
+    sitesBy.set(s.membership_id, arr);
+  }
+  return ok({
+    members: rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      displayName: r.display_name,
+      emailHint: r.email_hint,
+      role: r.role,
+      allSites: r.role === "owner" || !!r.all_sites,
+      siteIds: sitesBy.get(r.id) ?? [],
+      status: r.status,
+      createdAt: r.created_at,
+      revokedAt: r.revoked_at,
+      devices: r.devices ?? 0,
+      lastSeenAt: r.last_seen_at,
+    })),
+  });
+}
+
+async function handleListSites(env: Env, auth: Auth): Promise<Response> {
+  const denied = checkAction(auth.scope, "invite");
+  if (denied) return fail(403, denied, "Only an owner can list sites.");
+  const rows = await all<{ id: string; name: string; kind: string; active: number }>(
+    env,
+    `SELECT id, name, kind, active FROM stock_locations WHERE org_id = ? ORDER BY name`,
+    auth.orgId
+  );
+  return ok({
+    sites: rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, active: !!r.active })),
+  });
+}
+
 async function handleAudit(req: Request, env: Env, auth: Auth): Promise<Response> {
   const denied = checkAction(auth.scope, "audit_read");
   if (denied) return fail(403, denied, "Only an owner can read the audit log.");
@@ -2149,6 +2631,15 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (method === "GET" && path === "/api/manager/exceptions") return await handleExceptions(req, env, auth);
     if (method === "GET" && path === "/api/manager/export") return await handleExport(req, env, auth, now);
 
+    if (method === "POST" && path === "/api/reports") return await handleSubmitReport(req, env, auth, now);
+    if (method === "GET" && path === "/api/reports") return await handleListReports(req, env, auth);
+    const reportMatch = /^\/api\/reports\/([^/]+)(?:\/photos\/([^/]+))?$/.exec(path);
+    if (method === "GET" && reportMatch) {
+      const reportId = decodeURIComponent(reportMatch[1]!);
+      if (reportMatch[2]) return await handleGetReportPhoto(env, auth, reportId, decodeURIComponent(reportMatch[2]));
+      return await handleGetReport(env, auth, reportId);
+    }
+
     if (method === "POST" && path === "/api/receipts") return await handleCreateReceipt(req, env, auth, now);
     if (method === "GET" && path === "/api/receipts") return await handleListReceipts(env, auth);
     const receiptMatch = /^\/api\/receipts\/([^/]+)(\/verify)?$/.exec(path);
@@ -2168,6 +2659,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (method === "POST" && revokeMember) {
       return await handleRevokeMembership(req, env, auth, decodeURIComponent(revokeMember[1]!), now);
     }
+    if (method === "GET" && path === "/api/admin/memberships") return await handleListMemberships(env, auth);
+    if (method === "GET" && path === "/api/admin/sites") return await handleListSites(env, auth);
     if (method === "GET" && path === "/api/admin/audit") return await handleAudit(req, env, auth);
     if (method === "POST" && path === "/api/admin/rebuild") return await handleRebuild(req, env, auth, now);
 

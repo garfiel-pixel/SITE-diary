@@ -1,10 +1,48 @@
 # NOTES — assumptions, verification and scope
 
+## Remaining cloud + assistant + overview work — implemented 23 Dec 2026 (gates G27–G31)
+
+After G26 the remaining items were built on top of `65e21d6`:
+
+- **G27 — Team & admin (`#/admin`, `app/src/cloud/AdminScreen.tsx`):** the owner's page on the existing invite-code
+  sign-in (no Google auth). Generate a one-time invite code with role + site scope (all-sites needs a second
+  confirmation), see the code once in a card, revoke invites and people, read the audit log, rebuild balances.
+  Client helpers in `app/src/cloud/api.ts` (`cloudAdminInvites`, `cloudCreateInvite`, `cloudRevokeInvite`,
+  `cloudAdminMembers`, `cloudRevokeMembership`, `cloudAdminSites`, `cloudAdminAudit`, `cloudRebuild`,
+  `inviteStatus`). Entry chip `cloud-admin` on Sync & team (owners only). Gate G27 (`e2e/g27-admin.spec.ts`).
+- **G28 — two-way pull merge (`app/src/cloud/outbox.ts` `applyPull`):** one Dexie transaction merges server
+  items/locations/levels, movements, counts and reports; local `pending`/`failed` rows and local drafts are never
+  overwritten; sample flags stay local; unknown references are skipped; `rebuildBalances()` runs after the
+  transaction. Unit tests in `scripts/cloud.test.ts`.
+- **G29 — report ingest + photo storage + diary exceptions:** D1 tables `reports` and `report_photos`
+  (`worker/schema.sql`); `POST /api/reports` (revisioned, duplicate-safe, hashes, limits 600 KB payload / 1.5 MB
+  photo / 20 photos), `GET /api/reports`, `GET /api/reports/:id`, `GET /api/reports/:id/photos/:photoId`;
+  `GET /api/sync/pull` also returns `reports`. **Photos are stored in D1 BLOB (`report_photos.data`), not R2** — no
+  new Cloudflare binding was needed; limits are enforced in the Worker. Exceptions gain `missing_diary` (default 7
+  days) and `stuck_draft` (default 48 h). Client: `cloudSubmitReport` / `cloudReports` / `cloudReport`,
+  `submitReportToCloud` (payload + base64 photos → signed report receipt), “Submit to office” chip on the diary
+  (`diary-submit`, matched to a register site via `submitLocation`), Sync & team merges team diaries. Gate G29
+  (`e2e/g29-reports.spec.ts`), worker tests 39, unit 58.
+- **G30 — stronger rules assistant:** `askAssistant(question, snapshot)` in `app/src/assistant/router.ts` answers
+  typed questions (help, order overall/per location, variance, diaries today, briefing, stock by site/item/both,
+  unclear with examples) using only selector text; `ASK_EXAMPLES`; the sheet gains an “Ask about your numbers”
+  block (input + Ask + example chips, answer card `assistant-ask-answer` / `assistant-ask-text`) after the L1
+  section so the G24 Tab order is unchanged. Note parser understands more verbs, unit spellings (`normaliseUnit`)
+  and trailing punctuation; model prompts tightened (no new facts, no invented quantities). Gate G30
+  (`e2e/g30-assistant.spec.ts`).
+- **G31 — Overview redesign:** header with date kicker and large display title, black KPI band (attention /
+  lines to order / diaries today), attention rows with a tone stripe, order list card with the copy (single accent
+  button) + share controls inside it, 2-per-row quick action tiles (dark “New diary” tile), variance card.
+  All G21 testids and wording preserved; new testids `overview-kpis`, `overview-kpi-attention|order|diaries`,
+  `overview-quick`. Gate G31 (`e2e/g31-overview.spec.ts`).
+- **CI/verify:** `verify.mjs` `gateOrder` adds G29, G30, G31; CI e2e shards add `admin`, `reports`, `ask`,
+  `overview`.
+
 ## Cloud register sync + RBAC + receipts — implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 + G26)
 
 The cloud phase started after A2. The **backend** (Cloudflare Worker + D1 + one Durable Object) and the **client**
-(outbox, Sync & team screen, exceptions/receipts panel) are built, tested and deployed; report ingest and two-way
-merge are the next cloud phases.
+(outbox, Sync & team screen, exceptions/receipts panel) are built, tested and deployed; report ingest, two-way
+merge, the owner admin page, the stronger assistant and the Overview redesign followed in G27–G31 (see above).
 
 - **Client (`app/src/cloud/`):** `api.ts` — fetch wrapper + `localStorage` session (`pavecon.cloud`), pause flag
   (`pavecon.cloud.paused`), `roleCan` mirroring the server matrix, `redeemInvite` / `cloudPush` / `cloudPull` /
@@ -26,7 +64,7 @@ merge are the next cloud phases.
 
 - **Deployment:** `https://site-diary.garfieldprocis.workers.dev` — one Worker (`site-diary`, `worker/src/index.ts`)
   with the existing PWA as static assets. `assets.run_worker_first: ["/api/*"]` sends only `/api/*` to the Worker;
-  every other path is the SPA as before. Bindings: D1 `DB` → `site-diary-db` (16 tables from `worker/schema.sql`),
+  every other path is the SPA as before. Bindings: D1 `DB` → `site-diary-db` (18 tables from `worker/schema.sql`, incl. `reports` and `report_photos` added in G29),
   Durable Object `AUTH_GATE` → `RedemptionGate` (migration `v1`, SQLite class), `ASSETS`. Secrets (Cloudflare only,
   never in the repo): `CODE_PEPPER`, `AUDIT_KEY`, `BOOTSTRAP_SECRET`.
 - **Ledger (`worker/src/ledger.ts`, pure):** `applyMovement`, `applyTransferPair` (both legs or neither),
@@ -67,8 +105,10 @@ merge are the next cloud phases.
   export CSV, count + report receipts, verify, audit, rebuild, supervisor/pm/auditor scope checks, bad origin 403,
   logout, 404). Afterwards the database was wiped (`orgs: 0`) and the three secrets rotated; evidence in
   `docs/evidence/GR1.md`–`GR5.md`.
-- **Not built yet:** two-way merge of pulled rows into Dexie, owner admin screen for invites/audit/rebuild (API
-  exists), `missing_diary` / `stuck_draft` exception rules (need report ingest), report-photo storage (R2).
+- **Follow-up (G27–G31, same day):** two-way merge of pulled rows into Dexie (`applyPull`, G28), owner admin screen
+  for invites/audit/rebuild (`#/admin`, G27), `missing_diary` / `stuck_draft` exception rules + report ingest
+  (G29), report-photo storage (D1 BLOB `report_photos`, G29), stronger rules assistant (G30) and the Overview
+  redesign (G31) are built and covered by gates.
 
 ## On-device model adapter — implemented 23 Dec 2026 (A2, gate G24)
 

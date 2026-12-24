@@ -48,7 +48,9 @@ import { RadioChips, type RadioChipOption } from "../components/RadioChips";
 import { withTransition } from "../lib/vt";
 import { MovementSheet } from "../register/MovementSheet";
 import type { StockItem, StockLocation } from "../register/types";
-import { matchStockItem, pickLocation, issueStatusText } from "./stockLink";
+import { matchStockItem, pickLocation, submitLocation, issueStatusText } from "./stockLink";
+import { loadSession, roleCan } from "../cloud/api";
+import { submitReportToCloud } from "../cloud/outbox";
 
 /* ---- label maps (single definition) ---- */
 const SHIFT_OPTIONS: readonly RadioChipOption<Shift>[] = [
@@ -544,6 +546,9 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitNote, setSubmitNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const cloudSession = useMemo(() => loadSession(), []);
   const savedTimer = useRef<number | undefined>(undefined);
   const deletingRef = useRef(false);
 
@@ -875,6 +880,49 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
     [r?.id]
   );
   const syncState = liveSync ?? r?.syncState ?? "draft";
+
+  /* ---- submit to office (G29): diary + photos -> Worker, then a receipt ---- */
+  const canSubmitDiary = !!r && !r.isSample && !!cloudSession && roleCan(cloudSession.user.role, "push");
+  const submitToOffice = async () => {
+    if (!r || submitBusy) return;
+    const session = loadSession();
+    if (!session) {
+      setSubmitNote({ kind: "error", text: "Sign in on Sync & team first." });
+      return;
+    }
+    const loc = submitLocation(stockLocations ?? [], r.siteKey, r.site);
+    if (!loc) {
+      setSubmitNote({
+        kind: "error",
+        text: "No matching site in the register. Add the site in the register with the same name first.",
+      });
+      return;
+    }
+    setSubmitBusy(true);
+    setSubmitNote(null);
+    try {
+      await flushNow();
+      const fresh = (await db.reports.get(r.id)) ?? r;
+      const out = await submitReportToCloud(session, fresh, loc.id);
+      if (!out.ok) {
+        setSubmitNote({ kind: "error", text: out.error ?? "Could not submit this diary." });
+      } else {
+        const bits = [
+          `Submitted to ${loc.name}`,
+          `revision ${out.revision ?? 1}`,
+          out.photos === 1 ? "1 photo" : `${out.photos} photos`,
+          out.receiptId ? "receipt signed" : "receipt not signed",
+        ];
+        if (out.receiptError) bits.push(out.receiptError);
+        setSubmitNote({ kind: "ok", text: bits.join(" · ") });
+        setR((cur) => (cur && cur.id === fresh.id ? { ...cur, syncState: "uploaded" } : cur));
+      }
+    } catch {
+      setSubmitNote({ kind: "error", text: "Could not submit — check your connection and try again." });
+    } finally {
+      setSubmitBusy(false);
+    }
+  };
 
   const deleteSample = () => {
     if (!r) return;
@@ -1414,17 +1462,41 @@ export function DiaryScreen({ reportId }: { reportId: string }) {
       )}
 
       <div className="px-3 pt-2 flex flex-col gap-3 pb-28">
-        {assistantEnabled() && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              className="chip"
-              data-testid="diary-assistant"
-              onClick={() => setAssistantOpen(true)}
-            >
-              Assistant
-            </button>
+        {(assistantEnabled() || canSubmitDiary) && (
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {canSubmitDiary && (
+              <button
+                type="button"
+                className="chip"
+                data-testid="diary-submit"
+                disabled={submitBusy}
+                onClick={() => void submitToOffice()}
+              >
+                {submitBusy ? "Submitting…" : "Submit to office"}
+              </button>
+            )}
+            {assistantEnabled() && (
+              <button
+                type="button"
+                className="chip"
+                data-testid="diary-assistant"
+                onClick={() => setAssistantOpen(true)}
+              >
+                Assistant
+              </button>
+            )}
           </div>
+        )}
+        {submitNote && (
+          <p
+            className="text-sm"
+            role={submitNote.kind === "error" ? "alert" : "status"}
+            data-testid="diary-submit-note"
+            data-state={submitNote.kind}
+            style={{ color: submitNote.kind === "error" ? "var(--text)" : "var(--muted)" }}
+          >
+            {submitNote.text}
+          </p>
         )}
         {/* 1. Project / Site / Day / Date -------------------------------- */}
         <SectionCard

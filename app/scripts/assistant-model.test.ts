@@ -20,6 +20,7 @@ import {
   DRAFT_TYPES,
   DRAFT_TYPE_LABEL,
   draftFailText,
+  normaliseUnit,
   numbersInNote,
   parseMovementDraft,
   validateMovementDraft,
@@ -543,6 +544,62 @@ test("G24 parseNoteDraft — fixed patterns only, everything else is unclear", (
   ]) {
     assert.deepEqual(parseNoteDraft(note, catalogue), { ok: false, reason: "unclear" }, note);
   }
+});
+
+test("G30 note parser — more verbs, unit spellings and trailing punctuation", () => {
+  const ok = (note: string) => {
+    const r = parseNoteDraft(note, catalogue);
+    assert.equal(r.ok, true, note);
+    if (!r.ok) throw new Error("unreachable");
+    return r.draft;
+  };
+  const line = (note: string) => {
+    const d = ok(note);
+    return [d.type, d.itemName, d.qty, d.unit, d.locationName];
+  };
+
+  assert.deepEqual(line("took 4 pcs blocks from Yard"), ["issue", "Blocks", 4, "pcs", "Yard"]);
+  assert.deepEqual(line("used 2 bag cement at Site X."), ["issue", "Cement", 2, "bags", "Site X"]);
+  assert.deepEqual(line("delivered 2 tonnes of gravel at Store"), ["receipt", "Gravel", 2, "tonnes", "Store"]);
+  assert.deepEqual(line("got 10 bags cement into Store!"), ["receipt", "Cement", 10, "bags", "Store"]);
+  assert.deepEqual(line("consumed 3 pc blocks at Yard"), ["issue", "Blocks", 3, "pcs", "Yard"]);
+  assert.deepEqual(line("sent 6 bags cement to Site X;"), ["issue", "Cement", 6, "bags", "Site X"]);
+  assert.deepEqual(line("returned 1 tonne gravel to Store"), ["return", "Gravel", 1, "tonnes", "Store"]);
+  assert.deepEqual(line("+40 cement Site X."), ["receipt", "Cement", 40, "bags", "Site X"]);
+
+  // Still refuses to guess: wrong unit, unknown names, no verb.
+  for (const note of [
+    "took 4 tonnes blocks from Yard",
+    "used 2 bags cement at Nowhere",
+    "delivered 2 bags timber at Store",
+    "left 4 bags cement at Site X",
+    "brought 4 bags cement at Site X",
+  ]) {
+    assert.deepEqual(parseNoteDraft(note, catalogue), { ok: false, reason: "unclear" }, note);
+  }
+
+  // Unit spellings: normaliseUnit maps variants to the catalogue spelling only.
+  assert.equal(normaliseUnit("bag"), "bags");
+  assert.equal(normaliseUnit("Bags"), "bags");
+  assert.equal(normaliseUnit("ton"), "tonnes");
+  assert.equal(normaliseUnit("piece"), "pcs");
+  assert.equal(normaliseUnit("m³"), "m³");
+  assert.equal(normaliseUnit("widgets"), "");
+
+  // A model draft using a spelling variant of the item's unit is accepted.
+  const note = "received 40 bags cement at Site X";
+  const spelled = validateMovementDraft(
+    { type: "receipt", item: "Cement", qty: 40, unit: "bag", location: "Site X" },
+    note,
+    catalogue
+  );
+  assert.equal(spelled.ok, true);
+  const wrong = validateMovementDraft(
+    { type: "receipt", item: "Cement", qty: 40, unit: "pcs", location: "Site X" },
+    note,
+    catalogue
+  );
+  assert.deepEqual(wrong, { ok: false, reason: "unit_mismatch" });
 });
 
 /* ---- static guardrails --------------------------------------------------- */

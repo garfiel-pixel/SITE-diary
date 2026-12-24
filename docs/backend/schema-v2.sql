@@ -4,6 +4,13 @@
 -- Status: PLANNING DRAFT. Do not apply to production without a D1 spike.
 -- Target: Cloudflare D1 (SQLite). Timestamps are Unix milliseconds (INTEGER).
 --
+-- SHIPPED SO FAR: the Worker uses worker/schema.sql (18 tables incl. reports
+-- and report_photos). In the shipped G29 report ingest, photos are stored as a
+-- D1 BLOB in report_photos.data (mime, bytes, sha256, width, height, taken_at,
+-- uploaded_at; 1.5 MB/photo, 20 photos/report) — NOT R2. The r2_key columns in
+-- this planning draft are not used yet; moving photo bytes to R2 later is a
+-- storage swap behind the same three /api/reports routes.
+--
 -- This file is the corrected counterpart to §6.2 of docs/SCALABILITY_PLAN.md.
 -- It implements the fixes in docs/SCALABILITY_REVIEW.md:
 --   * explicit org tenancy (B4)

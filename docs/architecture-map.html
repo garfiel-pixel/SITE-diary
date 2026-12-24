@@ -229,11 +229,13 @@
     <div class="meta">
       Generated 30 November 2026 · extended and re-reviewed 23 December 2026 ·
       <b>M1 multi-site fix implemented 23 December 2026 (gate G18 PASS)</b> ·
-      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · <b>cloud backend C1 + C2 API built, tested and deployed 23 December 2026 (GR1–GR5 server side)</b> · <b>cloud client sync + “Sync &amp; team” UI implemented 23 December 2026 (gate G26 PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
+      <b>R1 register foundation implemented 23 December 2026 (gate G19 PASS)</b> · <b>R2 movements, count and variance implemented 23 December 2026 (gate G20 PASS)</b> · <b>R3 dashboard and order list implemented 23 December 2026 (gate G21 PASS)</b> · <b>R4 diary ↔ register link implemented 23 December 2026 (gate G22 PASS)</b> · <b>R5 handover &amp; recovery implemented 23 December 2026 (gate G25 PASS)</b> · <b>A1 rules assistant implemented 23 December 2026 (gate G23 PASS)</b> · <b>A2 on-device model adapter implemented 23 December 2026 (gate G24 PASS)</b> · <b>cloud backend C1 + C2 API built, tested and deployed 23 December 2026 (GR1–GR5 server side)</b> · <b>cloud client sync + “Sync &amp; team” UI implemented 23 December 2026 (gate G26 PASS)</b> · <b>owner admin page (G27), two-way pull merge (G28), report ingest + D1 photo storage + diary exceptions (G29), stronger rules assistant (G30) and Overview redesign (G31) implemented 23 December 2026 (all PASS)</b> · planning baseline <code>7bb9c78</code> (already contains the 30 Nov fixes in <code>ae8acf6</code> + <code>393881e</code>; HEAD <code>86c1202</code>, docs only) · M1 code sits on top of that baseline · static, self-contained file (no network, no CDN)
     </div>
     <div>
       <span class="pill ok">As-built graph verified against app/src</span>
       <span class="pill ok">Cloud C1 + C2 built: API deployed + client sync + team UI (G26)</span>
+      <span class="pill ok">Cloud done: admin (G27), pull merge (G28), report ingest + photos + diary exceptions (G29)</span>
+      <span class="pill ok">Assistant ask (G30) + Overview redesign (G31) built</span>
       <span class="pill ok">M1 built: many diaries per day (G18)</span>
       <span class="pill ok">R1 built: register foundation (G19)</span>
       <span class="pill ok">R2 built: movements, count, variance (G20)</span>
@@ -424,8 +426,11 @@
     Worker (<code>worker/src/index.ts</code>, D1 <code>site-diary-db</code>, <code>RedemptionGate</code> Durable Object) is
     built, tested by the 35-test worker suite and deployed on Cloudflare; the client outbox, the “Sync &amp; team” screen
     (`#/cloud`: invite sign-in, outbox push, stale-count review, 401 pause, scoped exceptions, receipt verify) and the
-    UI touch-up are built and covered by gate G26 (`docs/evidence/G26.md`). Next cloud work: report ingest, two-way
-    merge of pulled rows and photo storage.</p>
+    UI touch-up are built and covered by gate G26 (<code>docs/evidence/G26.md</code>). The remaining cloud and product work
+    followed the same day: owner “Team &amp; admin” page <code>#/admin</code> (G27), two-way pull merge into Dexie (G28),
+    report ingest + photo storage in D1 BLOB + <code>missing_diary</code>/<code>stuck_draft</code> exceptions (G29), the
+    stronger rules assistant with typed questions (G30) and the Overview redesign (G31). Evidence:
+    <code>docs/evidence/G27.md</code>–<code>G31.md</code>.</p>
   </div>
   </div>
 
@@ -1670,7 +1675,10 @@ Report: files changed, gate evidence, deviations.</div>
     The local scope is complete. The cloud backend (C1 + C2 API: append-only D1 ledger, idempotent sync, role × site
     scope resolver, invite/redeem + revocation, audit, exceptions queue, signed receipts) is built, tested and deployed;
     the client sync, the “Sync &amp; team” screen (exceptions + receipts) and the UI touch-up are built and G26 passes.
-    Evidence: <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>, <code>docs/evidence/G26.md</code>.
+    Evidence: <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>, <code>docs/evidence/G26.md</code>. The follow-up work
+    is also built: <b>G27</b> owner admin page (<code>#/admin</code>), <b>G28</b> two-way pull merge, <b>G29</b> report
+    ingest + photo storage (D1 BLOB, not R2) + diary exceptions, <b>G30</b> stronger assistant, <b>G31</b> Overview
+    redesign; evidence in <code>docs/evidence/G27.md</code>–<code>G31.md</code>.
   </p>
 
   <h3>Decisions for this scope</h3>
@@ -1966,8 +1974,10 @@ Report: files changed, gate evidence, deviations.</div>
     (35 tests) and a 55-check live smoke against <code>https://site-diary.garfieldprocis.workers.dev</code>; evidence
     <code>docs/evidence/GR1.md</code>–<code>GR5.md</code>. <b>Cloud client sync + “Sync &amp; team” UI are built —
     gate G26 PASS</b> (<code>docs/evidence/G26.md</code>): outbox push with sample-row filtering, 409 stale-count
-    review, 401 pause, scoped exceptions and receipt verification. Remaining cloud work: report ingest (missing
-    diary / stuck draft), two-way merge of pulled rows and report-photo storage.
+    review, 401 pause, scoped exceptions and receipt verification. The remaining cloud work is also built — <b>G27</b>
+    owner admin page, <b>G28</b> two-way merge of pulled rows, <b>G29</b> report ingest, photo storage (D1 BLOB, not R2)
+    and the <code>missing_diary</code>/<code>stuck_draft</code> exceptions — plus <b>G30</b> stronger assistant and
+    <b>G31</b> Overview redesign; evidence in <code>docs/evidence/G27.md</code>–<code>G31.md</code>.
     The access/RBAC +
     sync contract in <a href="#access">Access &amp; sync</a> is frozen now so M1–R4 do not bake in a conflicting shape; its
     implementation belongs to cloud P4/P5/P8 and C1. Exceptions and signed receipts are C2, after C1 and P8.</p>
@@ -1980,7 +1990,7 @@ Report: files changed, gate evidence, deviations.</div>
       calibrated to build directive v3 (supplied 30 Nov 2026), with the <b>M1 multi-site fix (gate G18 PASS),
       R1 register foundation (gate G19 PASS), R2 movements/count/variance (gate G20 PASS), R3 dashboard + order list
       (gate G21 PASS), R4 diary ↔ register link (gate G22 PASS), R5 handover &amp; recovery (gate G25 PASS),
-      A1 rules assistant (gate G23 PASS) and A2 on-device model adapter (gate G24 PASS) built on 23 Dec 2026</b>.
+      A1 rules assistant (gate G23 PASS), A2 on-device model adapter (gate G24 PASS), cloud admin G27, pull merge G28, report ingest + D1 photo storage + diary exceptions G29, stronger assistant G30 and Overview redesign G31 built on 23 Dec 2026</b>.
       The 23 Dec 2026 extension (register, dashboard,
       tiny assistant, multi-site fix, skills and build plan) and the same-day re-review patches (access/RBAC + sync
       contract, status vocabulary, ledger edge cases, design guardrails, later upgrades) were planned before M1 shipped;
@@ -2123,7 +2133,7 @@ Report: files changed, gate evidence, deviations.</div>
       }),
 
       n("hosting", "Cloudflare Worker (assets)", "app/dist + SPA fallback", "host", 5, 0, {
-        risk: 2, files: ["wrangler.jsonc"], desc: "Worker + static assets: serves app/dist with SPA fallback; /api/* runs first and is handled by worker/src/index.ts with D1 (DB) and the RedemptionGate Durable Object (AUTH_GATE). No R2 binding yet.",
+        risk: 2, files: ["wrangler.jsonc"], desc: "Worker + static assets: serves app/dist with SPA fallback; /api/* runs first and is handled by worker/src/index.ts with D1 (DB) and the RedemptionGate Durable Object (AUTH_GATE). No R2 binding yet: report photos are stored in D1 BLOB (report_photos.data, G29).",
         failure: "SPA fallback returns HTML for a missing .js path, which looks like a module error rather than a 404."
       }),
       n("headers", "_headers", "CSP · cache · HSTS", "host", 5, 1, {

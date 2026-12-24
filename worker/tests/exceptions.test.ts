@@ -28,6 +28,12 @@ function base(overrides: Partial<ExceptionInput> = {}): ExceptionInput {
     ],
     counts: [],
     movements: [],
+    // Both sites filed a diary today, so the diary rules stay quiet unless a
+    // test overrides `reports`.
+    reports: [
+      { id: "rep-x", siteId: "sitex", date: "2026-12-23", status: "submitted", updatedAt: NOW - HOUR },
+      { id: "rep-y", siteId: "sitey", date: "2026-12-23", status: "submitted", updatedAt: NOW - HOUR },
+    ],
     now: NOW,
     ...overrides,
   };
@@ -250,4 +256,86 @@ test("GR4 exceptions — one scope filter applies to every rule, and order is fi
   assert.deepEqual(buildExceptions({ ...input, allowedSites: [] }), []);
   // null scope = all sites (same as owner).
   assert.equal(buildExceptions({ ...input, allowedSites: null }).length, 6);
+});
+
+test("G29 exceptions — missing diary only for active sites without a recent submitted diary", () => {
+  const reports = [
+    { id: "r-old", siteId: "sitex", date: "2026-12-15", status: "submitted" as const, updatedAt: NOW - 8 * DAY },
+    // A draft never counts as a submitted diary.
+    { id: "r-draft", siteId: "sitey", date: "2026-12-22", status: "draft" as const, updatedAt: NOW - 2 * HOUR },
+  ];
+  // Default window 7 days: 2026-12-15 is 8 days ago → sitex flagged; sitey never submitted → flagged.
+  const rows = buildExceptions(base({ levels: [], reports }));
+  assert.deepEqual(rows.map((r) => r.id), ["missing_diary:sitex", "missing_diary:sitey"]);
+  assert.equal(rows[0]!.entityType, "site");
+  assert.equal(rows[0]!.entityId, "sitex");
+  assert.equal(rows[0]!.href, "#/report");
+  assert.equal(rows[0]!.message, "Site X — no diary submitted in the last 7 days (last: 2026-12-15).");
+  assert.equal(rows[1]!.message, "Site Y — no diary submitted in the last 7 days.");
+
+  // Exactly 7 days ago is already outside the window; 6 days ago is inside.
+  const edge = buildExceptions(
+    base({
+      levels: [],
+      reports: [
+        { id: "a", siteId: "sitex", date: "2026-12-17", status: "submitted", updatedAt: NOW - 6 * DAY },
+        { id: "b", siteId: "sitey", date: "2026-12-16", status: "submitted", updatedAt: NOW - 7 * DAY },
+      ],
+    })
+  );
+  assert.deepEqual(edge.map((r) => r.id), ["missing_diary:sitey"]);
+
+  // Non-site locations (store, yard) never need a diary; inactive sites are ignored.
+  const kinds = buildExceptions(
+    base({
+      levels: [],
+      reports: [],
+      locations: [
+        { id: "sitex", name: "Site X", active: true, kind: "site" },
+        { id: "depot", name: "Depot", active: true, kind: "store" },
+        { id: "closed", name: "Closed", active: false, kind: "site" },
+      ],
+    })
+  );
+  assert.deepEqual(kinds.map((r) => r.id), ["missing_diary:sitex"]);
+
+  // Custom window: 1 day flags a site whose last diary was yesterday.
+  const strict = buildExceptions(
+    base({
+      levels: [],
+      reports: [{ id: "y", siteId: "sitex", date: "2026-12-22", status: "submitted", updatedAt: NOW - DAY }],
+      missingDiaryDays: 1,
+    })
+  );
+  assert.deepEqual(strict.map((r) => r.id), ["missing_diary:sitex", "missing_diary:sitey"]);
+
+  // Scope filter applies: only sitex in scope.
+  const scoped = buildExceptions(base({ levels: [], reports: [], allowedSites: ["sitex"] }));
+  assert.deepEqual(scoped.map((r) => r.id), ["missing_diary:sitex"]);
+});
+
+test("G29 exceptions — stuck draft after the draft window, in fixed rule order", () => {
+  const reports = [
+    { id: "d-old", siteId: "sitex", date: "2026-12-20", status: "draft" as const, updatedAt: NOW - 50 * HOUR },
+    { id: "d-fresh", siteId: "sitex", date: "2026-12-23", status: "draft" as const, updatedAt: NOW - 2 * HOUR },
+    { id: "d-other", siteId: "sitey", date: "2026-12-21", status: "draft" as const, updatedAt: NOW - 72 * HOUR },
+    { id: "s-old", siteId: "sitex", date: "2026-12-01", status: "submitted" as const, updatedAt: NOW - 100 * HOUR },
+  ];
+  const rows = buildExceptions(base({ levels: [], reports }));
+  assert.deepEqual(rows.map((r) => r.id), ["missing_diary:sitex", "missing_diary:sitey", "stuck_draft:d-old", "stuck_draft:d-other"]);
+  const stuck = rows[2]!;
+  assert.equal(stuck.rule, "stuck_draft");
+  assert.equal(stuck.entityType, "report");
+  assert.equal(stuck.entityId, "d-old");
+  assert.equal(stuck.siteId, "sitex");
+  assert.equal(stuck.href, "#/date/2026-12-20");
+  assert.equal(stuck.message, "Draft diary for Site X on 2026-12-20 has not been submitted for 50 h.");
+
+  // Custom window: 1 hour flags the fresh draft too.
+  const quick = buildExceptions(base({ levels: [], reports, draftHours: 1 }));
+  assert.deepEqual(quick.map((r) => r.rule), ["missing_diary", "missing_diary", "stuck_draft", "stuck_draft", "stuck_draft"]);
+
+  // A draft for a site outside scope is never shown.
+  const scoped = buildExceptions(base({ levels: [], reports, allowedSites: ["sitey"] }));
+  assert.deepEqual(scoped.map((r) => r.id), ["missing_diary:sitey", "stuck_draft:d-other"]);
 });

@@ -15,6 +15,8 @@
      #/overview               dashboard: needs attention, order list, today
      #/cloud                  sync & team: invite sign-in, outbox, exceptions,
                               receipts
+     #/admin                  team & admin (owner only): invite codes, people,
+                              audit log, balance rebuild
    location.hash is the only route state; browser Back/Forward, refresh and
    deep links all work. */
 
@@ -30,7 +32,8 @@ export type Screen =
   | "variance"
   | "recovery"
   | "overview"
-  | "cloud";
+  | "cloud"
+  | "admin";
 
 export interface HomeRoute {
   screen: "home";
@@ -76,6 +79,10 @@ export interface CloudRoute {
   screen: "cloud";
 }
 
+export interface AdminRoute {
+  screen: "admin";
+}
+
 export type Route =
   | HomeRoute
   | ReportRoute
@@ -86,7 +93,8 @@ export type Route =
   | VarianceRoute
   | RecoveryRoute
   | OverviewRoute
-  | CloudRoute;
+  | CloudRoute
+  | AdminRoute;
 
 const RE_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const RE_ID = /^[A-Za-z0-9._~-]+$/;
@@ -99,6 +107,7 @@ const RE_RECOVERY = /^\/recovery$/;
 const RE_REGISTER_ITEM = /^\/register\/item\/([^/]+)\/([^/]+)$/;
 const RE_OVERVIEW = /^\/overview$/;
 const RE_CLOUD = /^\/cloud$/;
+const RE_ADMIN = /^\/admin$/;
 
 function validDate(s: string): s is string {
   if (!RE_DATE.test(s)) return false;
@@ -118,6 +127,7 @@ function parseHash(hash: string): Route {
   }
   if (RE_OVERVIEW.test(trimmed)) return { screen: "overview" };
   if (RE_CLOUD.test(trimmed)) return { screen: "cloud" };
+  if (RE_ADMIN.test(trimmed)) return { screen: "admin" };
   if (RE_REGISTER.test(trimmed)) return { screen: "register" };
   if (RE_REGISTER_VARIANCE.test(trimmed)) return { screen: "variance" };
   if (RE_RECOVERY.test(trimmed)) return { screen: "recovery" };
@@ -227,6 +237,13 @@ export function openCloud(): void {
   flushBeforeNavigate();
   if (location.hash === "#/cloud") return;
   history.pushState({ fromRegister: true }, "", "#/cloud");
+  notifyRoute();
+}
+
+export function openAdmin(): void {
+  flushBeforeNavigate();
+  if (location.hash === "#/admin") return;
+  history.pushState({ fromCloud: true }, "", "#/admin");
   notifyRoute();
 }
 

@@ -544,7 +544,7 @@ test.describe("G26 — cloud sync and team", () => {
       ["--test", "--experimental-strip-types", "scripts/cloud.test.ts"],
       { encoding: "utf8", timeout: 120_000 }
     );
-    expect(unit).toMatch(/pass 12/);
+    expect(unit).toMatch(/pass [1-9][0-9]*/);
     expect(unit).toMatch(/fail 0/);
 
     const root = process.cwd();

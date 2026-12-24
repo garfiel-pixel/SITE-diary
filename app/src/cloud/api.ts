@@ -41,7 +41,10 @@ export type CloudAction =
   | "export"
   | "receipt_create"
   | "receipt_verify"
-  | "audit";
+  | "audit"
+  | "invite"
+  | "revoke"
+  | "rebuild";
 
 /** Mirrors the server role matrix (worker/src/policy.ts) for showing or hiding
     buttons. The Worker still enforces every call. */
@@ -57,6 +60,9 @@ export function roleCan(role: CloudRole, action: CloudAction): boolean {
     case "receipt_verify":
       return role === "owner" || role === "pm" || role === "auditor";
     case "audit":
+    case "invite":
+    case "revoke":
+    case "rebuild":
       return role === "owner";
   }
 }
@@ -158,11 +164,80 @@ export interface PullData {
   balances: { itemId: string; locationId: string; onHand: number; movementSeq: number }[];
   movements: unknown[];
   counts: unknown[];
+  /** Submitted diaries changed since the cursor (older servers omit this). */
+  reports?: CloudReport[];
+}
+
+/* ---- report ingest (G29) ------------------------------------------------ */
+
+export interface CloudReportPhotoInput {
+  id: string;
+  mime: string;
+  dataBase64: string;
+  description?: string;
+  takenAt?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface CloudReportInput {
+  id: string;
+  siteId: string;
+  date: string;
+  shift: string;
+  project: string;
+  site: string;
+  status: "draft" | "submitted";
+  recordedBy: string;
+  recordedAt: number | null;
+  updatedAt: number;
+  payload: Record<string, unknown>;
+  photos?: CloudReportPhotoInput[];
+}
+
+export interface CloudReport {
+  id: string;
+  siteId: string;
+  date: string;
+  shift: string;
+  project: string;
+  site: string;
+  status: "draft" | "submitted";
+  revision: number;
+  recordedBy: string;
+  recordedAt: number;
+  updatedAt: number;
+  submittedBy: string;
+  receivedAt: number;
+  payload: Record<string, unknown>;
+  payloadHash: string;
+  photoCount: number;
+}
+
+export interface CloudReportPhoto {
+  id: string;
+  reportId: string;
+  siteId: string;
+  mime: string;
+  bytes: number;
+  sha256: string;
+  width: number;
+  height: number;
+  description: string;
+  takenAt: number;
+  uploadedAt: number;
 }
 
 export interface CloudException {
   id: string;
-  rule: "out" | "low" | "variance" | "backdated_count" | "unreceived_transfer";
+  rule:
+    | "out"
+    | "low"
+    | "variance"
+    | "backdated_count"
+    | "unreceived_transfer"
+    | "missing_diary"
+    | "stuck_draft";
   siteId: string;
   entityType: string;
   entityId: string;
@@ -185,6 +260,8 @@ export interface CloudExceptionRules {
   varianceThreshold: number;
   backdateDays: number;
   unreceivedHours: number;
+  missingDiaryDays: number;
+  draftHours: number;
 }
 
 export const RULE_LABEL: Record<CloudException["rule"], string> = {
@@ -193,7 +270,89 @@ export const RULE_LABEL: Record<CloudException["rule"], string> = {
   variance: "Count variance",
   backdated_count: "Backdated count",
   unreceived_transfer: "Unreceived transfer",
+  missing_diary: "Missing diary",
+  stuck_draft: "Stuck draft",
 };
+
+/* ---- owner admin (G27) -------------------------------------------------- */
+
+export interface CloudInvite {
+  id: string;
+  role: CloudRole;
+  allSites: boolean;
+  siteIds: string[];
+  displayName: string | null;
+  emailHint: string | null;
+  expiresAt: number;
+  redeemedAt: number | null;
+  redeemedUserId: string | null;
+  revokedAt: number | null;
+  codeHint: string;
+  createdBy: string;
+  createdAt: number;
+  reason: string;
+}
+
+export interface CloudInviteInput {
+  role: CloudRole;
+  allSites?: boolean;
+  siteIds?: string[];
+  displayName?: string;
+  emailHint?: string;
+  expiresInHours?: number;
+  reason?: string;
+}
+
+export interface CloudMember {
+  id: string;
+  userId: string;
+  displayName: string;
+  emailHint: string | null;
+  role: CloudRole;
+  allSites: boolean;
+  siteIds: string[];
+  status: "active" | "revoked";
+  createdAt: number;
+  revokedAt: number | null;
+  devices: number;
+  lastSeenAt: number | null;
+}
+
+export interface CloudSite {
+  id: string;
+  name: string;
+  kind: string;
+  active: boolean;
+}
+
+export interface CloudAuditRow {
+  id: string;
+  actorUserId: string | null;
+  actorKind: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  siteId: string | null;
+  requestId: string;
+  createdAt: number;
+  detail: Record<string, unknown>;
+}
+
+export interface CloudRebuildResult {
+  rows: { itemId: string; locationId: string; onHand: number; movementSeq: number }[];
+  mismatches: { itemId: string; locationId: string; live: number; rebuilt: number }[];
+}
+
+/** How an invite row reads in the owner list. */
+export function inviteStatus(
+  inv: Pick<CloudInvite, "redeemedAt" | "revokedAt" | "expiresAt">,
+  now: number = Date.now()
+): "active" | "used" | "revoked" | "expired" {
+  if (inv.revokedAt) return "revoked";
+  if (inv.redeemedAt) return "used";
+  if (now > inv.expiresAt) return "expired";
+  return "active";
+}
 
 async function parseJson(res: Response): Promise<any> {
   try {
@@ -325,3 +484,104 @@ export const cloudVerifyReceipt = (session: CloudSession, id: string, fetchImpl?
 
 export const cloudLogout = (session: CloudSession, fetchImpl?: typeof fetch) =>
   cloudFetch<{ ok: true }>("POST", "/api/auth/logout", { session, fetchImpl });
+
+/* ---- report ingest calls (G29) ------------------------------------------ */
+
+export const cloudSubmitReport = (
+  session: CloudSession,
+  input: CloudReportInput,
+  fetchImpl?: typeof fetch
+) =>
+  cloudFetch<{ report: CloudReport; duplicate?: boolean }>("POST", "/api/reports", {
+    session,
+    body: input,
+    fetchImpl,
+  });
+
+export const cloudReports = (
+  session: CloudSession,
+  params: { siteId?: string; since?: number; limit?: number } = {},
+  fetchImpl?: typeof fetch
+) => {
+  const q = new URLSearchParams();
+  if (params.siteId) q.set("siteId", params.siteId);
+  if (typeof params.since === "number") q.set("since", String(params.since));
+  if (typeof params.limit === "number") q.set("limit", String(params.limit));
+  const qs = q.toString();
+  return cloudFetch<{ serverTime: number; since: number; reports: CloudReport[] }>(
+    "GET",
+    `/api/reports${qs ? `?${qs}` : ""}`,
+    { session, fetchImpl }
+  );
+};
+
+export const cloudReport = (session: CloudSession, id: string, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ report: CloudReport; photos: CloudReportPhoto[] }>(
+    "GET",
+    `/api/reports/${encodeURIComponent(id)}`,
+    { session, fetchImpl }
+  );
+
+export const cloudCreateReceipt = (
+  session: CloudSession,
+  body: {
+    kind: "count" | "report";
+    sourceId: string;
+    revision?: number;
+    siteId?: string;
+    payload?: unknown;
+    attachmentHashes?: string[];
+  },
+  fetchImpl?: typeof fetch
+) =>
+  cloudFetch<{ receipt: CloudReceiptSummary & { signature: string }; duplicate?: boolean }>(
+    "POST",
+    "/api/receipts",
+    { session, body, fetchImpl }
+  );
+
+/* ---- owner admin calls -------------------------------------------------- */
+
+export const cloudAdminInvites = (session: CloudSession, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ invites: CloudInvite[] }>("GET", "/api/admin/invites", { session, fetchImpl });
+
+export const cloudCreateInvite = (
+  session: CloudSession,
+  input: CloudInviteInput,
+  fetchImpl?: typeof fetch
+) =>
+  cloudFetch<{ invite: CloudInvite; code: string }>("POST", "/api/admin/invites", {
+    session,
+    body: input,
+    fetchImpl,
+  });
+
+export const cloudRevokeInvite = (session: CloudSession, id: string, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ id: string; revokedAt: number }>(
+    "POST",
+    `/api/admin/invites/${encodeURIComponent(id)}/revoke`,
+    { session, fetchImpl }
+  );
+
+export const cloudAdminMembers = (session: CloudSession, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ members: CloudMember[] }>("GET", "/api/admin/memberships", { session, fetchImpl });
+
+export const cloudRevokeMembership = (session: CloudSession, id: string, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ id: string; revokedAt: number }>(
+    "POST",
+    `/api/admin/memberships/${encodeURIComponent(id)}/revoke`,
+    { session, fetchImpl }
+  );
+
+export const cloudAdminSites = (session: CloudSession, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ sites: CloudSite[] }>("GET", "/api/admin/sites", { session, fetchImpl });
+
+export const cloudAdminAudit = (session: CloudSession, limit = 50, fetchImpl?: typeof fetch) =>
+  cloudFetch<{ audit: CloudAuditRow[] }>(
+    "GET",
+    `/api/admin/audit?limit=${encodeURIComponent(String(limit))}`,
+    { session, fetchImpl }
+  );
+
+export const cloudRebuild = (session: CloudSession, fetchImpl?: typeof fetch) =>
+  cloudFetch<CloudRebuildResult>("POST", "/api/admin/rebuild", { session, fetchImpl });

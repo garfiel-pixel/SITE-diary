@@ -150,6 +150,18 @@ jobs:
           - shard: cloud
             specs: >-
               e2e/g26-cloud.spec.ts
+          - shard: admin
+            specs: >-
+              e2e/g27-admin.spec.ts
+          - shard: reports
+            specs: >-
+              e2e/g29-reports.spec.ts
+          - shard: ask
+            specs: >-
+              e2e/g30-assistant.spec.ts
+          - shard: overview
+            specs: >-
+              e2e/g31-overview.spec.ts
     defaults:
       run:
         working-directory: app

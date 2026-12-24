@@ -22,8 +22,10 @@ import { recordMovement } from "../register/ledger";
 import { fmtQty } from "../register/format";
 import { SheetWrap } from "../components/SheetWrap";
 import {
+  ASK_EXAMPLES,
   ASSISTANT_NOTE,
   L0_ACTIONS,
+  askAssistant,
   runAssistantAction,
   type AssistantActionId,
 } from "./router";
@@ -98,6 +100,8 @@ export const AssistantSheet = memo(function AssistantSheet({
   }, [opened]);
 
   const [answerId, setAnswerId] = useState<AssistantActionId | null>(null);
+  const [askInput, setAskInput] = useState("");
+  const [askQuestion, setAskQuestion] = useState<string | null>(null);
 
   // ---- L1 state ---------------------------------------------------------
   const [modelState, setModelState] = useState<"off" | "checking" | ModelAvailability>("checking");
@@ -124,6 +128,8 @@ export const AssistantSheet = memo(function AssistantSheet({
       modelRef.current = null;
       if (mod) void mod.destroy();
       setAnswerId(null);
+      setAskInput("");
+      setAskQuestion(null);
       setInput("");
       setBusy(null);
       setTextDraft(null);
@@ -184,6 +190,15 @@ export const AssistantSheet = memo(function AssistantSheet({
   // Recomputed from the live snapshot so an open answer updates when stock
   // or diaries change underneath it.
   const answer = answerId && snap ? runAssistantAction(answerId, snap) : null;
+  // Recomputed from the live snapshot, like the L0 answers above.
+  const ask = askQuestion !== null && snap ? askAssistant(askQuestion, snap) : null;
+
+  const askNow = (text: string) => {
+    const q = capInput(text);
+    setAskInput(q);
+    setAskQuestion(q);
+    setAnswerId(null);
+  };
 
   // ---- L1 handlers ------------------------------------------------------
 
@@ -400,7 +415,10 @@ export const AssistantSheet = memo(function AssistantSheet({
             className="chip w-full justify-center"
             data-testid={`assistant-action-${action.id}`}
             aria-pressed={answerId === action.id}
-            onClick={() => setAnswerId(action.id)}
+            onClick={() => {
+              setAnswerId(action.id);
+              setAskQuestion(null);
+            }}
           >
             {action.label}
           </button>
@@ -411,6 +429,35 @@ export const AssistantSheet = memo(function AssistantSheet({
         <p role="status" className="text-sm" style={{ color: "var(--muted)" }}>
           Loading numbers…
         </p>
+      ) : ask ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="assistant-ask-answer"
+          data-intent={ask.intent}
+          className="p-3"
+          style={FIELD}
+        >
+          <p
+            className="text-xs font-semibold mb-1"
+            style={{ color: "var(--muted)" }}
+          >
+            {ask.title}
+          </p>
+          <pre
+            data-testid="assistant-ask-text"
+            className="text-sm"
+            style={{
+              margin: 0,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+              fontFamily: "inherit",
+              color: "var(--text)",
+            }}
+          >
+            {ask.text}
+          </pre>
+        </div>
       ) : answer ? (
         <div
           role="status"
@@ -678,6 +725,74 @@ export const AssistantSheet = memo(function AssistantSheet({
           )}
         </div>
       )}
+
+      {/* ---- Ask: typed questions, rules only, no network ---- */}
+      <div
+        data-testid="assistant-ask"
+        className="mt-4 pt-3"
+        style={{ borderTop: "1px solid var(--rule)" }}
+      >
+        <p className="text-sm font-semibold mb-1">Ask about your numbers</p>
+        <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
+          Type a question — answered from the numbers on this phone.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            askNow(askInput);
+          }}
+        >
+          <label htmlFor="assistant-ask-input" className="sr-only">
+            Your question
+          </label>
+          <div className="flex gap-2 flex-wrap mb-2">
+            <input
+              id="assistant-ask-input"
+              data-testid="assistant-ask-input"
+              type="text"
+              className="p-2 text-sm"
+              maxLength={MAX_INPUT_CHARS}
+              value={askInput}
+              onChange={(e) => setAskInput(e.target.value)}
+              placeholder="e.g. What is low at Site X?"
+              autoComplete="off"
+              style={{
+                flex: "1 1 12rem",
+                minWidth: 0,
+                minHeight: 48,
+                border: "1px solid var(--rule)",
+                borderRadius: 12,
+                background: "var(--field)",
+                color: "var(--text)",
+                fontFamily: "inherit",
+              }}
+            />
+            <button
+              type="submit"
+              className="chip"
+              data-testid="assistant-ask-submit"
+            >
+              Ask
+            </button>
+          </div>
+        </form>
+        <p className="text-xs mb-1" style={{ color: "var(--muted)" }}>
+          Try one of these
+        </p>
+        <div className="flex gap-2 flex-wrap">
+          {ASK_EXAMPLES.map((example, i) => (
+            <button
+              key={example}
+              type="button"
+              className="chip"
+              data-testid={`assistant-ask-example-${i}`}
+              onClick={() => askNow(example)}
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+      </div>
     </SheetWrap>
   );
 });

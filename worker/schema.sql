@@ -211,3 +211,47 @@ CREATE TABLE IF NOT EXISTS receipts (
   created_at INTEGER NOT NULL,
   UNIQUE (org_id, kind, source_id, revision)
 );
+
+/* Report ingest (G29): the latest submitted revision of each diary, plus its
+   photos. A resubmission bumps revision; received_at drives the pull cursor.
+   Photo bytes live in D1 for now (capped per photo); the API never returns
+   them in list calls. */
+CREATE TABLE IF NOT EXISTS reports (
+  org_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  shift TEXT NOT NULL DEFAULT 'day',
+  project TEXT NOT NULL DEFAULT '',
+  site TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('draft', 'submitted')),
+  revision INTEGER NOT NULL DEFAULT 1,
+  recorded_by TEXT NOT NULL DEFAULT '',
+  recorded_at INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  submitted_by TEXT NOT NULL,
+  received_at INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  payload_hash TEXT NOT NULL,
+  PRIMARY KEY (org_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_reports_site ON reports(org_id, site_id, date);
+CREATE INDEX IF NOT EXISTS idx_reports_received ON reports(org_id, received_at);
+
+CREATE TABLE IF NOT EXISTS report_photos (
+  org_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  report_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL DEFAULT '',
+  taken_at INTEGER NOT NULL DEFAULT 0,
+  uploaded_at INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  PRIMARY KEY (org_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_report_photos_report ON report_photos(org_id, report_id);

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
-import { goRegister, openVarianceReport } from "../lib/route";
+import { goRegister, openAdmin, openVarianceReport } from "../lib/route";
 import {
   RULE_LABEL,
   ROLE_LABEL,
@@ -115,6 +115,7 @@ export function CloudScreen() {
   const canExceptions = !!session && roleCan(session.user.role, "exceptions");
   const canVerify = !!session && roleCan(session.user.role, "receipt_verify");
   const canPush = !!session && roleCan(session.user.role, "push");
+  const canAdmin = !!session && roleCan(session.user.role, "invite");
 
   const pill = !session
     ? { text: "Not signed in", bg: "var(--field)", fg: "var(--text)" }
@@ -175,7 +176,15 @@ export function CloudScreen() {
         if (out.push.duplicates > 0) parts.push(`${out.push.duplicates} already on the server`);
         if (out.push.rejected > 0) parts.push(`${out.push.rejected} rejected`);
         if (out.push.conflicts.length > 0) parts.push(`${out.push.conflicts.length} stale count${out.push.conflicts.length === 1 ? "" : "s"} to review`);
-        if (out.pulled) parts.push(`${out.pulled.balances} server balance${out.pulled.balances === 1 ? "" : "s"} checked`);
+        if (out.pulled) {
+          parts.push(`${out.pulled.balances} server balance${out.pulled.balances === 1 ? "" : "s"} checked`);
+          if (out.pulled.added > 0) {
+            parts.push(`${out.pulled.added} server row${out.pulled.added === 1 ? "" : "s"} merged`);
+          }
+          if (out.pulled.reports > 0) {
+            parts.push(`${out.pulled.reports} team diar${out.pulled.reports === 1 ? "y" : "ies"} merged`);
+          }
+        }
         setMessage(`Synced — ${parts.join(" · ")}.`);
         if (out.push.error) setError(out.push.error);
       }
@@ -301,6 +310,11 @@ export function CloudScreen() {
               {busy === "sync" ? "Syncing…" : "Sync now"}
             </button>
           )}
+          {session && canAdmin && (
+            <button type="button" className="chip" data-testid="cloud-admin" onClick={openAdmin}>
+              Team &amp; admin
+            </button>
+          )}
           {session && (
             <button type="button" className="chip" data-testid="cloud-sign-out" disabled={busy !== null} onClick={() => void onSignOut()}>
               Sign out
@@ -416,7 +430,7 @@ export function CloudScreen() {
           </div>
           {exceptions === null ? (
             <p className="text-sm" style={{ color: "var(--muted)" }}>
-              Load the site-scoped queue: out/low stock, count variance, backdated counts and unreceived transfers.
+              Load the site-scoped queue: out/low stock, count variance, backdated counts, unreceived transfers, missing diaries and stuck drafts.
             </p>
           ) : exceptions.length === 0 ? (
             <p data-testid="cloud-exceptions-empty" className="text-sm" style={{ color: "var(--muted)" }}>

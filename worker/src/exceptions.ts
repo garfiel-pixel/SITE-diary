@@ -7,13 +7,15 @@ export type ExceptionRule =
   | "low"
   | "variance"
   | "backdated_count"
-  | "unreceived_transfer";
+  | "unreceived_transfer"
+  | "missing_diary"
+  | "stuck_draft";
 
 export interface ExceptionRow {
   id: string;
   rule: ExceptionRule;
   siteId: string;
-  entityType: "balance" | "count" | "movement";
+  entityType: "balance" | "count" | "movement" | "site" | "report";
   entityId: string;
   message: string;
   href: string;
@@ -21,7 +23,7 @@ export interface ExceptionRow {
 
 export interface ExceptionInput {
   items: { id: string; name: string; unit: string; active: boolean }[];
-  locations: { id: string; name: string; active: boolean }[];
+  locations: { id: string; name: string; active: boolean; kind?: string }[];
   levels: { id: string; itemId: string; locationId: string; reorderLevel: number; targetQty: number; active: boolean }[];
   balances: { itemId: string; locationId: string; onHand: number; movementSeq: number; lastMovementAt: number }[];
   counts: {
@@ -45,6 +47,18 @@ export interface ExceptionInput {
   varianceThreshold?: number;
   backdateDays?: number;
   unreceivedHours?: number;
+  /** Latest submitted revisions of diaries; omitted = no diary rows known. */
+  reports?: {
+    id: string;
+    siteId: string;
+    date: string;
+    status: "draft" | "submitted";
+    updatedAt: number;
+  }[];
+  /** Days without a submitted diary before a site is flagged (default 7). */
+  missingDiaryDays?: number;
+  /** Hours a draft diary may stay unsubmitted before it is flagged (default 48). */
+  draftHours?: number;
   /** Allowed site ids; null/undefined = all sites (owner). */
   allowedSites?: readonly string[] | null;
 }
@@ -183,12 +197,64 @@ export function buildExceptions(input: ExceptionInput): ExceptionRow[] {
     });
   }
 
+  // 5. missing_diary — an active site with no submitted diary in the window.
+  const missingDays = Math.max(1, Math.floor(input.missingDiaryDays ?? 7));
+  const today = dayNumber(dateOf(input.now));
+  const lastSubmitted = new Map<string, string>();
+  for (const r of input.reports ?? []) {
+    if (r.status !== "submitted") continue;
+    const prev = lastSubmitted.get(r.siteId);
+    if (!prev || r.date > prev) lastSubmitted.set(r.siteId, r.date);
+  }
+  for (const location of locations.values()) {
+    if (location.kind && location.kind !== "site") continue;
+    if (!inScope(location.id)) continue;
+    const last = lastSubmitted.get(location.id) ?? null;
+    const gap = last === null ? Infinity : today - dayNumber(last);
+    if (gap < missingDays) continue;
+    out.push({
+      id: `missing_diary:${location.id}`,
+      rule: "missing_diary",
+      siteId: location.id,
+      entityType: "site",
+      entityId: location.id,
+      message: `${location.name} — no diary submitted in the last ${missingDays} day${
+        missingDays === 1 ? "" : "s"
+      }${last ? ` (last: ${last})` : ""}.`,
+      href: "#/report",
+    });
+  }
+
+  // 6. stuck_draft — a draft diary that has not been submitted within draftHours.
+  const draftMs = Math.max(0, input.draftHours ?? 48) * 60 * 60 * 1000;
+  for (const r of input.reports ?? []) {
+    if (r.status !== "draft") continue;
+    if (!inScope(r.siteId)) continue;
+    const location = locations.get(r.siteId);
+    if (!location) continue;
+    const age = input.now - r.updatedAt;
+    if (age <= draftMs) continue;
+    out.push({
+      id: `stuck_draft:${r.id}`,
+      rule: "stuck_draft",
+      siteId: r.siteId,
+      entityType: "report",
+      entityId: r.id,
+      message: `Draft diary for ${location.name} on ${r.date} has not been submitted for ${Math.floor(
+        age / (60 * 60 * 1000)
+      )} h.`,
+      href: `#/date/${r.date}`,
+    });
+  }
+
   const order: Record<ExceptionRule, number> = {
     out: 0,
     low: 1,
     variance: 2,
     backdated_count: 3,
     unreceived_transfer: 4,
+    missing_diary: 5,
+    stuck_draft: 6,
   };
   return out.sort((a, b) => order[a.rule] - order[b.rule] || a.id.localeCompare(b.id));
 }

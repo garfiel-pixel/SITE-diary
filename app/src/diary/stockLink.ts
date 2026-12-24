@@ -73,6 +73,24 @@ export function pickLocation<T extends LinkLocation>(
   return active.find((l) => !l.isSample) ?? active[0];
 }
 
+/** Cloud site (register location) for submitting a diary: an active real
+    location sharing the diary's siteKey, else one whose name matches the
+    diary's site text. Unlike pickLocation it never guesses another site. */
+export function submitLocation<T extends LinkLocation>(
+  locations: readonly T[],
+  siteKey: string | undefined,
+  siteName: string
+): T | undefined {
+  const active = locations.filter((l) => l.active && !l.isSample);
+  if (siteKey) {
+    const same = active.find((l) => l.siteKey === siteKey);
+    if (same) return same;
+  }
+  const wanted = norm(siteName);
+  if (!wanted) return undefined;
+  return active.find((l) => norm(l.name) === wanted);
+}
+
 /** One-line stock status for a diary row, from movements already linked to
     this report. Reversing the issue restores stock and flips this line; the
     diary row itself is never edited. */

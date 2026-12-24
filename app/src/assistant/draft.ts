@@ -1,10 +1,12 @@
-/* L0 note parser (A2, gate G24) — the rules fallback when the model is not
-   available or its answer fails validation. Only a few fixed patterns are
-   understood ("+40 cement Site X", "received 10 bags cement at Site X");
-   everything else is "unclear" and the user is pointed at the movement
-   sheet. The result is always a draft and goes through the same validator
-   as model output. Pure: no Dexie, no DOM. */
+/* L0 note parser (A2, gate G24; extended in G30) — the rules fallback when
+   the model is not available or its answer fails validation. Only fixed
+   patterns are understood ("+40 cement Site X", "received 10 bags cement at
+   Site X", "took 4 pcs blocks from Yard"); everything else is "unclear" and
+   the user is pointed at the movement sheet. The result is always a draft
+   and goes through the same validator as model output. Pure: no Dexie, no
+   DOM. */
 import {
+  normaliseUnit,
   validateMovementDraft,
   type DraftCatalogue,
   type DraftFailReason,
@@ -14,32 +16,43 @@ import {
 
 export type NoteParseResult = DraftResult | { ok: false; reason: DraftFailReason | "unclear" };
 
-const UNITS = [
-  "bags",
-  "tonnes",
-  "loads",
-  "pcs",
-  "lengths",
-  "m\u00b3",
-  "gal",
-  "rolls",
-  "kg",
-] as const;
-
 const VERB_TYPE: Record<string, DraftType> = {
   received: "receipt",
   receive: "receipt",
+  receiving: "receipt",
   delivery: "receipt",
   delivered: "receipt",
+  deliver: "receipt",
+  got: "receipt",
+  arrived: "receipt",
   issue: "issue",
   issued: "issue",
+  issuing: "issue",
+  use: "issue",
   used: "issue",
+  using: "issue",
+  took: "issue",
+  taken: "issue",
+  take: "issue",
+  consumed: "issue",
+  consume: "issue",
+  removed: "issue",
+  remove: "issue",
+  sent: "issue",
+  send: "issue",
   return: "return",
   returned: "return",
+  returning: "return",
 };
 
+/** Collapse spacing and drop trailing sentence punctuation so
+    "received 40 bags cement at Site X." reads the same as without the dot. */
 function cleanNote(note: string): string {
-  return note.replace(/\s+/g, " ").trim();
+  return note
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.,;:!?]+$/g, "")
+    .trim();
 }
 
 /** Parse one fixed-pattern note into a validated draft. */
@@ -70,12 +83,12 @@ export function parseNoteDraft(note: string, catalogue: DraftCatalogue): NotePar
   const qty = Number(qtyMatch[1]);
   let tail = qtyMatch[2]!.trim();
 
-  // Optional unit right after the number.
+  // Optional unit right after the number ("bags", "bag", "tonnes", "m3"…).
   let unit: string | undefined;
-  const unitMatch = /^([a-zA-Z\u00b3]+)\s+(.*)$/.exec(tail);
+  const unitMatch = /^([a-zA-Z0-9\u00b3]+)\s+(.*)$/.exec(tail);
   if (unitMatch) {
-    const candidate = unitMatch[1]!.toLowerCase();
-    if ((UNITS as readonly string[]).includes(candidate)) {
+    const candidate = normaliseUnit(unitMatch[1]!);
+    if (candidate) {
       unit = candidate;
       tail = unitMatch[2]!.trim();
     }
@@ -84,10 +97,10 @@ export function parseNoteDraft(note: string, catalogue: DraftCatalogue): NotePar
   // Optional "of" after the unit: "40 bags of cement at Site X".
   tail = tail.replace(/^of\s+/i, "").trim();
 
-  // Split "<item> at|to|from <location>", or fall back to an item-name prefix.
+  // Split "<item> at|to|from|into <location>", or fall back to an item-name prefix.
   let itemName = "";
   let locationName = "";
-  const at = /^(.*?)\s+(?:at|to|from)\s+(.+)$/i.exec(tail);
+  const at = /^(.*?)\s+(?:at|to|from|into)\s+(.+)$/i.exec(tail);
   if (at) {
     itemName = at[1]!.trim();
     locationName = at[2]!.trim();
