@@ -54,6 +54,11 @@ The assistant now holds a short, bounded conversation grounded in the live dashb
   `517ec2c0-3a99-4a82-add5-b0599a8456b5`; live smoke clean (`orgs: 0`), `AssistantSheet` chunk
   serves `assistant-conversation` / `assistant-ask-clear` / `assistant-ask-source`; `assistant-model`
   still excluded from `sw.js`.
+- **Live-snapshot hardening deployed 23 Dec 2026:** commit `21d662e`, CI run `51502873365`
+  (19/19 jobs green), version `996851a8-6a1a-4ece-a646-7bb5bc81752f`; live smoke clean
+  (`orgs: 0`), `/` serves `index-DswFNns_.js`, sheet chunk `AssistantSheet-DPgpd2rn.js` serves
+  the conversation markers and live-rules fallback copy, `assistant-model` still excluded from
+  `sw.js`.
 
 ## Remaining cloud + assistant + overview work — implemented 23 Dec 2026 (gates G27–G31)
 

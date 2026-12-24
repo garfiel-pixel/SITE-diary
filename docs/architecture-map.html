@@ -438,8 +438,11 @@
     + a read-only facts block from the dashboard selectors + recent history to the model
     (<code>answer.ts</code>, <code>conversation.ts</code>, <code>model.ts</code> <code>chat()</code>,
     temperature 0.2, one retry without history on failure, session retained while the sheet is
-    open). Every model reply is accepted only if it is short, non-refusing and every number in it
-    appears in the live facts; otherwise the exact rules answer is shown with a quiet notice. The
+    open). Every model reply is accepted only if it is short, non-refusing, has no spelled-out
+    number words and every number in it appears in the live facts; replies are validated against
+    the snapshot current at completion and stored with a facts key that expires the model turn
+    whenever the live snapshot changes (it then falls back to the exact live rules answer).
+    The
     sheet renders earlier turns as cards, keeps the latest answer on the existing
     <code>assistant-ask-*</code> testids with a source line, adds Clear conversation, and never
     writes from chat (Confirm remains the only write path). <code>ModelBackend</code> in
