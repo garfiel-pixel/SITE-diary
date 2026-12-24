@@ -432,6 +432,21 @@
     stronger rules assistant with typed questions (G30) and the Overview redesign (G31). Evidence:
     <code>docs/evidence/G27.md</code>–<code>G31.md</code>.</p>
   </div>
+  <div class="callout good">
+    <p><b>Built 23 Dec 2026 — grounded conversation, gate G32 PASS.</b> The assistant keeps a short
+    bounded conversation (newest 6 turns / 2000 chars) and, on the on-device build, sends hard rules
+    + a read-only facts block from the dashboard selectors + recent history to the model
+    (<code>answer.ts</code>, <code>conversation.ts</code>, <code>model.ts</code> <code>chat()</code>,
+    temperature 0.2, one retry without history on failure, session retained while the sheet is
+    open). Every model reply is accepted only if it is short, non-refusing and every number in it
+    appears in the live facts; otherwise the exact rules answer is shown with a quiet notice. The
+    sheet renders earlier turns as cards, keeps the latest answer on the existing
+    <code>assistant-ask-*</code> testids with a source line, adds Clear conversation, and never
+    writes from chat (Confirm remains the only write path). <code>ModelBackend</code> in
+    <code>types.ts</code> is the seam for a future self-hosted or cloud adapter; neither is enabled.
+    Evidence: <code>docs/evidence/G32.md</code>; tests: <code>app/e2e/g32-chat.spec.ts</code>,
+    <code>app/scripts/assistant-chat.test.ts</code>. CI adds shard <code>chat</code>.</p>
+  </div>
   </div>
 
   <div class="callout good">

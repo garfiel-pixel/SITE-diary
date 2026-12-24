@@ -27,8 +27,11 @@ import {
   L0_ACTIONS,
   askAssistant,
   runAssistantAction,
+  type AskAnswer,
   type AssistantActionId,
 } from "./router";
+import { buildFacts, finaliseAnswer } from "./answer";
+import { recentTurns, toMessages } from "./conversation";
 import { DRAFT_LABEL, MAX_INPUT_CHARS, fallbackMessage, modelEnabled } from "./guard";
 import type { ModelAvailability } from "./types";
 import { buildMinimalCatalogue, capInput } from "./context";
@@ -59,6 +62,13 @@ interface TextDraft {
   kind: "tidy" | "summarise";
   text: string;
   original: string;
+}
+
+interface ConversationTurn {
+  id: string;
+  question: string;
+  answer: AskAnswer;
+  source: "rules" | "model";
 }
 
 const FIELD = {
@@ -101,7 +111,9 @@ export const AssistantSheet = memo(function AssistantSheet({
 
   const [answerId, setAnswerId] = useState<AssistantActionId | null>(null);
   const [askInput, setAskInput] = useState("");
-  const [askQuestion, setAskQuestion] = useState<string | null>(null);
+  const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [askNotice, setAskNotice] = useState("");
 
   // ---- L1 state ---------------------------------------------------------
   const [modelState, setModelState] = useState<"off" | "checking" | ModelAvailability>("checking");
@@ -117,6 +129,8 @@ export const AssistantSheet = memo(function AssistantSheet({
   const [l1Error, setL1Error] = useState("");
   const modelRef = useRef<ModelModule | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const askAbortRef = useRef<AbortController | null>(null);
+  const turnSeq = useRef(0);
   const noteTextRef = useRef(noteText);
   noteTextRef.current = noteText;
 
@@ -124,12 +138,16 @@ export const AssistantSheet = memo(function AssistantSheet({
     if (!opened) {
       abortRef.current?.abort();
       abortRef.current = null;
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
       const mod = modelRef.current;
       modelRef.current = null;
       if (mod) void mod.destroy();
       setAnswerId(null);
       setAskInput("");
-      setAskQuestion(null);
+      setTurns([]);
+      setAsking(false);
+      setAskNotice("");
       setInput("");
       setBusy(null);
       setTextDraft(null);
@@ -157,7 +175,10 @@ export const AssistantSheet = memo(function AssistantSheet({
         if (!alive) return;
         modelRef.current = mod;
         const state = await mod.probe();
-        if (alive) setModelState(state);
+        if (alive) {
+          setModelState(state);
+          if (state === "available") mod.retain();
+        }
       })
       .catch(() => {
         if (alive) setModelState("unavailable");
@@ -165,6 +186,7 @@ export const AssistantSheet = memo(function AssistantSheet({
     return () => {
       alive = false;
       abortRef.current?.abort();
+      askAbortRef.current?.abort();
     };
   }, [opened]);
 
@@ -190,14 +212,85 @@ export const AssistantSheet = memo(function AssistantSheet({
   // Recomputed from the live snapshot so an open answer updates when stock
   // or diaries change underneath it.
   const answer = answerId && snap ? runAssistantAction(answerId, snap) : null;
-  // Recomputed from the live snapshot, like the L0 answers above.
-  const ask = askQuestion !== null && snap ? askAssistant(askQuestion, snap) : null;
+  // Rules-sourced turns follow the live snapshot; model turns keep the
+  // grounded text they were validated with.
+  const shownTurns = useMemo(
+    () =>
+      snap
+        ? turns.map((t) =>
+            t.source === "rules" ? { ...t, answer: askAssistant(t.question, snap) } : t
+          )
+        : turns,
+    [turns, snap]
+  );
+  const latest = shownTurns.length ? shownTurns[shownTurns.length - 1]! : null;
+  const earlier = shownTurns.slice(0, -1);
+
+  const clearConversation = () => {
+    askAbortRef.current?.abort();
+    askAbortRef.current = null;
+    setAsking(false);
+    setTurns([]);
+    setAskNotice("");
+  };
 
   const askNow = (text: string) => {
+    if (asking || !snap) return;
     const q = capInput(text);
     setAskInput(q);
-    setAskQuestion(q);
     setAnswerId(null);
+    setAskNotice("");
+    const rule = askAssistant(q, snap);
+    const mod = modelRef.current;
+    const useModel =
+      modelState === "available" && !!mod && q.trim().length > 0 && rule.intent !== "help";
+    const id = `t${++turnSeq.current}`;
+    if (!useModel) {
+      setTurns((prev) => [...prev, { id, question: q, answer: rule, source: "rules" }]);
+      return;
+    }
+    const facts = buildFacts(snap);
+    const history = toMessages(
+      recentTurns(
+        turns.map((t) => ({ question: t.question, answer: t.answer.text }))
+      )
+    );
+    setAsking(true);
+    const ctrl = new AbortController();
+    askAbortRef.current = ctrl;
+    void (async () => {
+      try {
+        const raw = await mod.chat(q, facts, history, { signal: ctrl.signal });
+        if (ctrl.signal.aborted) return;
+        const fin = finaliseAnswer(raw, q, snap, facts);
+        setTurns((prev) => [
+          ...prev,
+          { id, question: q, answer: fin.answer, source: fin.usedModel ? "model" : "rules" },
+        ]);
+        if (!fin.usedModel) {
+          setAskNotice(
+            raw.trim()
+              ? "The model’s answer did not match the numbers on this phone — showing the live rules answer instead."
+              : "The model returned nothing — showing the live rules answer instead."
+          );
+        }
+      } catch (err) {
+        if (ctrl.signal.aborted) return;
+        const code =
+          err && typeof err === "object" && "code" in err
+            ? String((err as { code: unknown }).code)
+            : "failed";
+        setTurns((prev) => [...prev, { id, question: q, answer: rule, source: "rules" }]);
+        setAskNotice(
+          code === "timeout"
+            ? "The on-device model took too long — answered from the live numbers instead."
+            : "The on-device model could not answer — answered from the live numbers instead."
+        );
+      } finally {
+        if (askAbortRef.current === ctrl) askAbortRef.current = null;
+        setAsking(false);
+      }
+    })();
   };
 
   // ---- L1 handlers ------------------------------------------------------
@@ -224,6 +317,7 @@ export const AssistantSheet = memo(function AssistantSheet({
       return;
     }
     const next = await mod.probe();
+    if (next === "available") mod.retain();
     setModelState(next === "available" ? "available" : next);
   };
 
@@ -416,8 +510,12 @@ export const AssistantSheet = memo(function AssistantSheet({
             data-testid={`assistant-action-${action.id}`}
             aria-pressed={answerId === action.id}
             onClick={() => {
+              askAbortRef.current?.abort();
+              askAbortRef.current = null;
+              setAsking(false);
+              setTurns([]);
+              setAskNotice("");
               setAnswerId(action.id);
-              setAskQuestion(null);
             }}
           >
             {action.label}
@@ -429,35 +527,135 @@ export const AssistantSheet = memo(function AssistantSheet({
         <p role="status" className="text-sm" style={{ color: "var(--muted)" }}>
           Loading numbers…
         </p>
-      ) : ask ? (
-        <div
+      ) : latest ? (
+        <>
+          {earlier.length > 0 && (
+            <div
+              data-testid="assistant-conversation"
+              className="flex flex-col gap-2 mb-2"
+            >
+              {earlier.map((turn) => (
+                <div key={turn.id} data-testid="assistant-turn" className="p-3" style={FIELD}>
+                  <p
+                    className="text-xs font-semibold mb-1"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    You
+                  </p>
+                  <p
+                    data-testid="assistant-turn-question"
+                    className="text-sm mb-2"
+                    style={{
+                      margin: 0,
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {turn.question || "(empty)"}
+                  </p>
+                  <p
+                    className="text-xs font-semibold mb-1"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    {turn.answer.title}
+                  </p>
+                  <pre
+                    data-testid="assistant-turn-text"
+                    className="text-sm"
+                    style={{
+                      margin: 0,
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      fontFamily: "inherit",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {turn.answer.text}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          )}
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="assistant-ask-answer"
+            data-intent={latest.answer.intent}
+            data-source={latest.source}
+            className="p-3"
+            style={FIELD}
+          >
+            <p
+              className="text-xs font-semibold mb-1"
+              style={{ color: "var(--muted)" }}
+            >
+              {latest.answer.title}
+            </p>
+            <pre
+              data-testid="assistant-ask-text"
+              className="text-sm"
+              style={{
+                margin: 0,
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
+                fontFamily: "inherit",
+                color: "var(--text)",
+              }}
+            >
+              {latest.answer.text}
+            </pre>
+            <p
+              data-testid="assistant-ask-source"
+              className="text-xs mt-2"
+              style={{ color: "var(--muted)" }}
+            >
+              {latest.source === "model"
+                ? "On-device answer · checked against live numbers."
+                : "Rules answer · from live numbers."}
+            </p>
+          </div>
+          {asking && (
+            <p
+              role="status"
+              data-testid="assistant-ask-thinking"
+              className="text-sm mt-2"
+              style={{ color: "var(--muted)" }}
+            >
+              Thinking…
+            </p>
+          )}
+          {askNotice && (
+            <p
+              role="status"
+              data-testid="assistant-ask-notice"
+              className="text-xs mt-2"
+              style={{ color: "var(--muted)" }}
+            >
+              {askNotice}
+            </p>
+          )}
+          <div className="flex gap-2 flex-wrap mt-2">
+            <button
+              type="button"
+              className="chip"
+              data-testid="assistant-ask-clear"
+              disabled={asking}
+              onClick={clearConversation}
+            >
+              Clear conversation
+            </button>
+          </div>
+        </>
+      ) : asking ? (
+        <p
           role="status"
-          aria-live="polite"
-          data-testid="assistant-ask-answer"
-          data-intent={ask.intent}
-          className="p-3"
-          style={FIELD}
+          data-testid="assistant-ask-thinking"
+          className="text-sm"
+          style={{ color: "var(--muted)" }}
         >
-          <p
-            className="text-xs font-semibold mb-1"
-            style={{ color: "var(--muted)" }}
-          >
-            {ask.title}
-          </p>
-          <pre
-            data-testid="assistant-ask-text"
-            className="text-sm"
-            style={{
-              margin: 0,
-              whiteSpace: "pre-wrap",
-              overflowWrap: "anywhere",
-              fontFamily: "inherit",
-              color: "var(--text)",
-            }}
-          >
-            {ask.text}
-          </pre>
-        </div>
+          Thinking…
+        </p>
       ) : answer ? (
         <div
           role="status"
@@ -771,6 +969,7 @@ export const AssistantSheet = memo(function AssistantSheet({
               type="submit"
               className="chip"
               data-testid="assistant-ask-submit"
+              disabled={asking}
             >
               Ask
             </button>
@@ -786,6 +985,7 @@ export const AssistantSheet = memo(function AssistantSheet({
               type="button"
               className="chip"
               data-testid={`assistant-ask-example-${i}`}
+              disabled={asking}
               onClick={() => askNow(example)}
             >
               {example}

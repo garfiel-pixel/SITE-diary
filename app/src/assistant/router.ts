@@ -64,7 +64,7 @@ export function runAssistantAction(
    a selector sentence from the snapshot or a short pointer to the register;
    this module never formats stock wording or computes a number itself. */
 
-export type AskIntent = "order" | "variance" | "diaries" | "briefing" | "stock" | "help" | "unclear";
+export type AskIntent = "order" | "variance" | "diaries" | "briefing" | "stock" | "help" | "unclear" | "model";
 
 export interface AskAnswer {
   intent: AskIntent;

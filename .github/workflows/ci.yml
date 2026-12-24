@@ -162,6 +162,9 @@ jobs:
           - shard: overview
             specs: >-
               e2e/g31-overview.spec.ts
+          - shard: chat
+            specs: >-
+              e2e/g32-chat.spec.ts
     defaults:
       run:
         working-directory: app

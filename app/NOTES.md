@@ -1,5 +1,51 @@
 # NOTES — assumptions, verification and scope
 
+## Grounded conversation — implemented 23 Dec 2026 (gate G32)
+
+The assistant now holds a short, bounded conversation grounded in the live dashboard snapshot.
+
+- **Conversation state (`src/assistant/conversation.ts`, pure):** `recentTurns()` keeps the newest
+  complete turns within `MAX_HISTORY_TURNS = 6` and `MAX_HISTORY_CHARS = 2000` (the newest turn is
+  always kept); `toMessages()` / `formatHistory()` flatten kept turns into user/assistant messages.
+  The sheet keeps `turns` in component state, resets them on close and on any L0 action, and offers a
+  Clear conversation chip (`assistant-ask-clear`). Earlier turns render as `assistant-turn` cards;
+  the latest answer keeps the existing `assistant-ask-answer` / `assistant-ask-text` testids with
+  `data-intent`, `data-source="model|rules"` and a source line (`assistant-ask-source`).
+- **Multi-turn adapter (`src/assistant/model.ts`):** `chat(question, facts, history, opts)` sends
+  hard rules, a read-only FACTS block, bounded HISTORY and the question last (`chatPrompt`), with
+  temperature 0.2. One retry without history on a plain failure (e.g. context overflow); timeout
+  and abort are not retried. `retain()` keeps the shared session alive while the sheet is open
+  (`destroy()` on close still tears it down once); the 60 s idle timer remains a backstop only.
+  `ModelBackend` (`types.ts`) is the backend contract and `model.ts` exports the shipped `backend`
+  object, so a self-hosted or cloud adapter can be swapped in behind the same
+  probe/prepare/tidy/summarise/draftMovement/chat/retain/destroy surface without touching the
+  sheet, guard, validator or router. No self-hosted or cloud adapter is enabled: offline-first and
+  privacy keep the Prompt API as the only shipped backend.
+- **Grounded hybrid routing (`src/assistant/answer.ts`, pure):** `buildFacts(snapshot)` is built
+  from the same selectors as the Overview (briefing, order list, shared `describeVariance`
+  sentence, diaries, stock lines, totals). `finaliseAnswer()` accepts a model reply only when it is
+  non-empty, ≤ `MAX_ANSWER_CHARS = 600`, not a refusal, and every number in it appears in the
+  facts (`isGrounded`); otherwise the exact rules answer from `router.ts` is shown and a quiet
+  notice explains why. Rules-sourced turns keep recomputing from the live snapshot on every render;
+  model turns keep the text they were validated with. An unclear rules question may be answered by
+  the model when grounded (`intent: "model"`). Chat never writes: `recordMovement` is still called
+  once inside `confirmDraft` only.
+- **Sheet (`src/assistant/AssistantSheet.tsx`):** Ask stays in the same block after the L1 section
+  (G24 Tab order unchanged); while the model is thinking, submit/examples are disabled and
+  `assistant-ask-thinking` shows. Model timeout/failure appends the rules answer with a notice
+  instead of blocking; abort on close cancels an in-flight chat. No network, no hard-coded colours,
+  no motion, tokens only.
+- **Tests:** `app/scripts/assistant-chat.test.ts` (8 tests: history bounds, facts, number guard,
+  refusals/length, prompt shape, retry without history, timeout/abort/unavailable, retained session
+  and backend contract, static guardrails) → `npm run test:unit` 66 tests. Gate G32
+  (`app/e2e/g32-chat.spec.ts`): follow-up sends history, session reused, grounded model replies
+  accepted, unclear question answered when grounded, invented number and model failure fall back
+  to rules with notices, Clear conversation resets history, offline still answers with zero `/api/`
+  calls, axe light/dark, 48/56 px targets, Escape destroys the session and returns focus. CI adds
+  shard `chat`; `verify.mjs` `gateOrder` includes G32.
+- **Not in this slice:** self-hosted weights (Qwen/Gemma via WebGPU/WASM), cloud inference through
+  the Worker, persisted conversations across sheet close/reload. Evidence: `docs/evidence/G32.md`.
+
 ## Remaining cloud + assistant + overview work — implemented 23 Dec 2026 (gates G27–G31)
 
 After G26 the remaining items were built on top of `65e21d6`:
