@@ -584,7 +584,8 @@ test.describe("G26 — cloud sync and team", () => {
     // Routing: #/cloud parses to the cloud screen and renders CloudScreen.
     expect(routeSrc).toMatch(/const RE_CLOUD = \/\^\\\/cloud\$\//);
     expect(routeSrc).toMatch(/export function openCloud\(\)/);
-    expect(appSrc).toMatch(/import \{ CloudScreen \} from "\.\/cloud\/CloudScreen"/);
+    // CloudScreen is code-split (route-level lazy chunk), still wired to the route.
+    expect(appSrc).toMatch(/import\("\.\/cloud\/CloudScreen"\)/);
     expect(appSrc).toMatch(/route\.screen === "cloud" \?/);
     expect(appSrc).toMatch(/Sync & team — Pave-Con/);
     // Entry points: register home and overview both link to Sync & team.

@@ -1,24 +1,55 @@
 /* App shell: black header band, diary screen, black footer band,
    PWA update prompt, settings, activation gate, dev /icons route. */
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CONFIG } from "./config";
 import { getSetting, setSetting, reportsForDate } from "./db";
 import { bootRecovery } from "./db";
 import { seedIfNeeded } from "./seed";
 import { seedRegisterIfNeeded } from "./register/seed";
-import { RegisterHome } from "./register/RegisterHome";
-import { ItemDetail } from "./register/ItemDetail";
-import { VarianceReport } from "./register/VarianceReport";
-import { RecoveryScreen } from "./register/RecoveryScreen";
-import { Overview } from "./dashboard/Overview";
-import { CloudScreen } from "./cloud/CloudScreen";
-import { AdminScreen } from "./cloud/AdminScreen";
 import { startSync } from "./sync";
 import { ActivationGate } from "./components/ActivationGate";
-import { DiaryScreen } from "./diary/DiaryScreen";
-import { DateLanding } from "./diary/DateLanding";
 import { Home } from "./Home";
+
+/* Route screens are code-split: Home is the only screen in the initial
+   bundle; every other screen loads its own chunk on first visit. The service
+   worker precaches those chunks, so they are still available offline. */
+const RegisterHome = lazy(() =>
+  import("./register/RegisterHome").then((m) => ({ default: m.RegisterHome }))
+);
+const ItemDetail = lazy(() =>
+  import("./register/ItemDetail").then((m) => ({ default: m.ItemDetail }))
+);
+const VarianceReport = lazy(() =>
+  import("./register/VarianceReport").then((m) => ({ default: m.VarianceReport }))
+);
+const RecoveryScreen = lazy(() =>
+  import("./register/RecoveryScreen").then((m) => ({ default: m.RecoveryScreen }))
+);
+const Overview = lazy(() =>
+  import("./dashboard/Overview").then((m) => ({ default: m.Overview }))
+);
+const CloudScreen = lazy(() =>
+  import("./cloud/CloudScreen").then((m) => ({ default: m.CloudScreen }))
+);
+const AdminScreen = lazy(() =>
+  import("./cloud/AdminScreen").then((m) => ({ default: m.AdminScreen }))
+);
+const DiaryScreen = lazy(() =>
+  import("./diary/DiaryScreen").then((m) => ({ default: m.DiaryScreen }))
+);
+const DateLanding = lazy(() =>
+  import("./diary/DateLanding").then((m) => ({ default: m.DateLanding }))
+);
+
+/* Rendered inside the Suspense boundary next to the route screen: runs once
+   the screen chunk has resolved, so focus can move to its heading. */
+function ScreenReady({ onReady }: { onReady: () => void }) {
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+}
 import { SheetWrap } from "./components/SheetWrap";
 import { UndoSnackbar } from "./components/UndoSnackbar";
 import { OwnerCredit } from "./components/OwnerCredit";
@@ -167,6 +198,30 @@ function MainShell({
   const undo = useUndo();
   const connection = useConnectionPrompt();
 
+  const focusHeading = useCallback(() => {
+    const main = mainRef.current;
+    const headings = main?.querySelectorAll<HTMLElement>("[data-screen-heading]");
+    const heading = headings?.length
+      ? headings[headings.length - 1]
+      : main?.querySelector<HTMLElement>("h2");
+    (heading ?? main)?.focus();
+  }, []);
+  /* A lazy screen resolves after the route effect ran: move focus to its
+     heading only when focus is still on main/body (never steal it). */
+  const refocusHeading = useCallback(() => {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== mainRef.current) return;
+    focusHeading();
+  }, [focusHeading]);
+  const routeKey =
+    route.screen === "report"
+      ? `report:${route.id}`
+      : route.screen === "date"
+        ? `date:${route.date}`
+        : route.screen === "item"
+          ? `item:${route.itemId}:${route.locationId}`
+          : route.screen;
+
   /* Publish the live header height so the sticky summary strip can sit
      directly beneath it (safe areas and logo size included). */
   useEffect(() => {
@@ -210,13 +265,8 @@ function MainShell({
       history.replaceState(history.state, "", "#/");
     }
     window.scrollTo(0, 0);
-    const main = mainRef.current;
-    const headings = main?.querySelectorAll<HTMLElement>("[data-screen-heading]");
-    const heading = headings?.length
-      ? headings[headings.length - 1]
-      : main?.querySelector<HTMLElement>("h2");
-    (heading ?? main)?.focus();
-  }, [route]);
+    focusHeading();
+  }, [route, focusHeading]);
 
   /* theme from Dexie settings (auto | light | dark) */
   const theme = useLiveQuery(
@@ -406,37 +456,50 @@ function MainShell({
       )}
 
       <main id="main" ref={mainRef} tabIndex={-1}>
-        {route.screen === "report" ? (
-          <DiaryScreen key={route.id} reportId={route.id} />
-        ) : route.screen === "date" ? (
-          <DateLanding key={route.date} date={route.date} />
-        ) : route.screen === "legacy" ? (
-          <LegacyResolver date={route.date} />
-        ) : route.screen === "register" ? (
-          CONFIG.features.register ? <RegisterHome /> : <Home />
-        ) : route.screen === "item" ? (
-          CONFIG.features.register ? (
-            <ItemDetail
-              key={`${route.itemId}:${route.locationId}`}
-              itemId={route.itemId}
-              locationId={route.locationId}
-            />
+        <Suspense
+          fallback={
+            <p
+              role="status"
+              className="text-sm"
+              style={{ padding: "24px 16px", color: "var(--muted)" }}
+            >
+              Loading…
+            </p>
+          }
+        >
+          {route.screen === "report" ? (
+            <DiaryScreen key={route.id} reportId={route.id} />
+          ) : route.screen === "date" ? (
+            <DateLanding key={route.date} date={route.date} />
+          ) : route.screen === "legacy" ? (
+            <LegacyResolver date={route.date} />
+          ) : route.screen === "register" ? (
+            CONFIG.features.register ? <RegisterHome /> : <Home />
+          ) : route.screen === "item" ? (
+            CONFIG.features.register ? (
+              <ItemDetail
+                key={`${route.itemId}:${route.locationId}`}
+                itemId={route.itemId}
+                locationId={route.locationId}
+              />
+            ) : (
+              <Home />
+            )
+          ) : route.screen === "variance" ? (
+            CONFIG.features.register ? <VarianceReport /> : <Home />
+          ) : route.screen === "recovery" ? (
+            CONFIG.features.register ? <RecoveryScreen /> : <Home />
+          ) : route.screen === "overview" ? (
+            CONFIG.features.dashboard ? <Overview /> : <Home />
+          ) : route.screen === "cloud" ? (
+            CONFIG.features.register ? <CloudScreen /> : <Home />
+          ) : route.screen === "admin" ? (
+            CONFIG.features.register ? <AdminScreen /> : <Home />
           ) : (
             <Home />
-          )
-        ) : route.screen === "variance" ? (
-          CONFIG.features.register ? <VarianceReport /> : <Home />
-        ) : route.screen === "recovery" ? (
-          CONFIG.features.register ? <RecoveryScreen /> : <Home />
-        ) : route.screen === "overview" ? (
-          CONFIG.features.dashboard ? <Overview /> : <Home />
-        ) : route.screen === "cloud" ? (
-          CONFIG.features.register ? <CloudScreen /> : <Home />
-        ) : route.screen === "admin" ? (
-          CONFIG.features.register ? <AdminScreen /> : <Home />
-        ) : (
-          <Home />
-        )}
+          )}
+          <ScreenReady key={routeKey} onReady={refocusHeading} />
+        </Suspense>
       </main>
 
       <footer

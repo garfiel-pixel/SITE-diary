@@ -463,7 +463,8 @@ test.describe("G27 — owner team & admin page", () => {
     // Routing + entry points.
     expect(routeSrc).toMatch(/const RE_ADMIN = \/\^\\\/admin\$\//);
     expect(routeSrc).toMatch(/export function openAdmin\(\)/);
-    expect(appSrc).toMatch(/import \{ AdminScreen \} from "\.\/cloud\/AdminScreen"/);
+    // AdminScreen is code-split (route-level lazy chunk), still wired to the route.
+    expect(appSrc).toMatch(/import\("\.\/cloud\/AdminScreen"\)/);
     expect(appSrc).toMatch(/route\.screen === "admin" \?/);
     expect(appSrc).toMatch(/Team & admin — Pave-Con/);
     expect(cloudSrc).toMatch(/data-testid="cloud-admin"/);

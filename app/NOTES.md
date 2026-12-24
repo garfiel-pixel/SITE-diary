@@ -37,6 +37,12 @@ After G26 the remaining items were built on top of `65e21d6`:
   `overview-quick`. Gate G31 (`e2e/g31-overview.spec.ts`).
 - **CI/verify:** `verify.mjs` `gateOrder` adds G29, G30, G31; CI e2e shards add `admin`, `reports`, `ask`,
   `overview`.
+- **Bundle headroom (same day):** route screens are now code-split in `src/App.tsx` (`React.lazy` for RegisterHome,
+  ItemDetail, VarianceReport, RecoveryScreen, Overview, CloudScreen, AdminScreen, DiaryScreen, DateLanding; Home is
+  the only screen in the initial chunk). Each screen loads its own chunk on first visit and Workbox precaches those
+  chunks for offline use; `ScreenReady` moves focus to the screen heading after a lazy chunk resolves. Initial JS
+  dropped from **178.1 KB to 113.2 KB gzip** (budget 180 KB). G26/G27 static checks now assert the lazy import of
+  `CloudScreen` / `AdminScreen` instead of a static import.
 
 ## Cloud register sync + RBAC + receipts — implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 + G26)
 
@@ -675,5 +681,6 @@ and 0 typed characters.
   0.00001 s, and no view transition is called. Normal motion: 0.18 s / 0.25 s and
   one view transition. A 3 s drag at 4× CPU throttle has no long task over 50 ms.
 - Typing audit: 11 taps, 0 typed characters.
-- G0 initial JS is 121.6 KB gzip (budget 180 KB), excluding lazy pdfmake and the
-  font chunks. The PDF chunk is precached for offline use.
+- G0 initial JS is 113.2 KB gzip (budget 180 KB) after route-level code splitting (was 178.1 KB); Home is the
+  only screen in the initial chunk, every other route screen is a lazy chunk precached for offline use, and pdfmake
+  stays a separate lazy chunk.
