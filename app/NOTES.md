@@ -42,7 +42,10 @@ After G26 the remaining items were built on top of `65e21d6`:
   the only screen in the initial chunk). Each screen loads its own chunk on first visit and Workbox precaches those
   chunks for offline use; `ScreenReady` moves focus to the screen heading after a lazy chunk resolves. Initial JS
   dropped from **178.1 KB to 113.2 KB gzip** (budget 180 KB). G26/G27 static checks now assert the lazy import of
-  `CloudScreen` / `AdminScreen` instead of a static import.
+  `CloudScreen` / `AdminScreen` instead of a static import. CI run `51481976430` (attempt 2 green; attempt 1 hit a
+  G20 sheet-close flake that passed on rerun and 3 local repeats); deployed version
+  `7598b7df-b0d7-4d84-9d82-68103aa11245`; live `/` serves `index-BgGwItKh.js` (374 KB / 113.2 KB gzip), the nine
+  lazy chunks are served and precached in `sw.js` (33 entries, `assistant-model` still excluded).
 
 ## Cloud register sync + RBAC + receipts — implemented 23 Dec 2026 (C1 + C2, gates GR1–GR5 + G26)
 
